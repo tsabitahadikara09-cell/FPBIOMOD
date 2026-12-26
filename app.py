@@ -36,6 +36,61 @@ div[data-testid="stTabs"] button { color: #d9e8f5; }
 .panel { background: #0d2034; border: 1px solid #284965; border-radius: 13px; padding: 15px; }
 .subtle { color: #91aabe; font-size: 0.88rem; }
 .kicker { color: #5ce6d1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .75rem; }
+
+/* Home dashboard refinement */
+[data-testid="stSidebar"] { min-width: 185px; max-width: 185px; }
+[data-testid="stSidebar"] .block-container { padding-top: 1rem; }
+[data-testid="stSidebar"] [data-testid="stRadio"] > label { display:none; }
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] { gap: 5px; }
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
+    background: transparent; border-radius: 9px; padding: 7px 10px; margin: 0;
+    border: 1px solid transparent; transition: all .15s ease;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+    background: #132f43; border-color: #28566c;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    background: linear-gradient(90deg,#087c78,#126f70); border-color: #1b9d98;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label p {
+    color: #eaf7ff !important; font-size: .82rem; font-weight: 600;
+}
+.home-shell {
+    background: radial-gradient(circle at 82% 40%, rgba(0,164,220,.16), transparent 27%),
+                linear-gradient(110deg,#0a1a2b 0%,#0b1b2e 58%,#0a2035 100%);
+    border: 1px solid #24445f; border-radius: 16px; overflow: hidden;
+    padding: 25px 27px 17px; min-height: 455px; position: relative;
+    box-shadow: 0 12px 35px rgba(0,0,0,.18);
+}
+.home-eyebrow { color:#54e8dc; font-size:.68rem; letter-spacing:.13em; font-weight:800; margin-bottom:10px; }
+.home-title { color:#eff7ff; font-size:2.15rem; line-height:1.1; font-weight:800; margin:0 0 9px 0; }
+.home-subtitle { color:#e3eef8; font-size:1.05rem; line-height:1.35; font-weight:500; margin:0 0 10px; max-width:510px; }
+.home-description { color:#c0d1df; font-size:.82rem; line-height:1.55; max-width:510px; margin-bottom:15px; }
+.home-cta {
+    display:inline-block; background:linear-gradient(90deg,#4de3d3,#31cbbd);
+    color:#06212c !important; text-decoration:none; font-weight:800; font-size:.8rem;
+    padding:10px 17px; border-radius:8px; box-shadow:0 4px 15px rgba(47,218,202,.16);
+}
+.home-cta:hover { background:#8af5e7; }
+.home-hero-grid { display:grid; grid-template-columns:1.13fr .87fr; gap:8px; align-items:center; }
+.home-figure { min-height:250px; display:flex; justify-content:center; align-items:center; }
+.home-figure svg { width:100%; max-width:340px; height:auto; filter:drop-shadow(0 0 15px rgba(0,177,255,.25)); }
+.home-feature-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:19px; }
+.home-feature {
+    min-height:105px; background:linear-gradient(145deg,rgba(22,52,78,.96),rgba(12,34,55,.96));
+    border:1px solid #315978; border-radius:11px; padding:12px 13px; text-align:center;
+}
+.home-feature-icon { color:#53e5d7; font-size:1.45rem; line-height:1; margin-bottom:6px; }
+.home-feature-title { color:#f0f7ff; font-size:.79rem; font-weight:800; margin-bottom:5px; }
+.home-feature-desc { color:#b7cbdc; font-size:.68rem; line-height:1.4; }
+@media (max-width: 850px) {
+  .home-shell { padding:20px 17px; }
+  .home-hero-grid { grid-template-columns:1fr; }
+  .home-figure { min-height:150px; max-height:190px; }
+  .home-feature-grid { grid-template-columns:1fr; }
+  .home-title { font-size:1.7rem; }
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -57,54 +112,103 @@ def plotly_dark(fig, height=330):
     return fig
 
 def sidebar():
-    st.sidebar.markdown("## 🦾 BioMotion\n### Simulator")
-    st.sidebar.markdown("<div class='subtle'>Interactive motion & muscle modelling</div>", unsafe_allow_html=True)
+    st.sidebar.markdown("""
+    <div style="display:flex;align-items:center;gap:10px;margin:3px 0 25px 2px;">
+      <div style="font-size:30px;color:#5ce6d1;line-height:1;">♧</div>
+      <div style="font-weight:800;color:#f1f7ff;font-size:15px;line-height:1.2;">
+        BioMotion<br/>Simulator
+      </div>
+    </div>
+    """, unsafe_allow_html=True)
     pages = ["Home", "Motion System", "Musculoskeletal", "Simulation", "Results"]
-    choice = st.sidebar.radio("NAVIGATION", pages, index=0, label_visibility="visible")
-    st.sidebar.divider()
-    st.sidebar.caption("FINAL EXAM PROJECT")
-    st.sidebar.caption("2D / 3D • Hill-Type Muscle • Dynamics")
+    choice = st.sidebar.radio("NAVIGATION", pages, index=0, label_visibility="collapsed")
     return choice
 
 page = sidebar()
 
 # ---------- HOME ----------
 if page == "Home":
-    st.markdown("<div class='kicker'>INTERACTIVE BIOMECHANICS PLATFORM</div>", unsafe_allow_html=True)
-    left, right = st.columns([1.25, 1], gap="large")
-    with left:
-        st.title("BioMotion Simulator")
-        st.subheader("Interactive 2D & 3D Motion System and Musculoskeletal Modelling")
-        st.write(
-            "Platform simulasi biomekanika untuk mempelajari bagaimana gerakan anggota tubuh "
-            "terbentuk dari kinematika, aktivasi otot, gaya otot, dan torsi sendi."
-        )
-        if st.button("Mulai Simulasi  →", use_container_width=True):
-            st.session_state["nav_hint"] = "Motion System"
-            st.info("Pilih **Motion System** pada navigasi sidebar untuk memulai.")
-        st.markdown("#### Modul utama")
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            st.markdown("<div class='panel'><h3>〽 Motion System</h3><p class='subtle'>Pemodelan gerakan 2D dan 3D serta kinematika sendi.</p></div>", unsafe_allow_html=True)
-        with c2:
-            st.markdown("<div class='panel'><h3>♧ Musculoskeletal</h3><p class='subtle'>Aktivasi otot, gaya otot, dan torsi sendi.</p></div>", unsafe_allow_html=True)
-        with c3:
-            st.markdown("<div class='panel'><h3>▥ Simulation</h3><p class='subtle'>Integrasi model dan analisis respons gerakan.</p></div>", unsafe_allow_html=True)
-    with right:
-        st.markdown("<div class='panel'>", unsafe_allow_html=True)
-        fig = make_3d_arm_figure(110, 0.34, 0.30)
-        st.plotly_chart(plotly_dark(fig, 460), use_container_width=True, config={"displayModeBar": False})
-        st.markdown("<p class='subtle'>Model ilustratif lengan atas dan bawah. Parameter antropometri dapat diubah pada halaman Motion System.</p></div>", unsafe_allow_html=True)
-    st.divider()
-    st.markdown("### Alur pemodelan")
-    steps = st.columns(4)
-    for col, n, title, desc in zip(
-        steps, ["01", "02", "03", "04"],
-        ["Input parameter", "Model matematis", "Simulasi", "Evaluasi"],
-        ["Sudut, panjang segmen, dan massa", "Kinematika dan model otot", "Gerakan serta gaya terhadap waktu", "Grafik dan metrik respons"]
-    ):
-        with col:
-            st.markdown(f"<div class='panel'><div class='kicker'>{n}</div><h3>{title}</h3><p class='subtle'>{desc}</p></div>", unsafe_allow_html=True)
+    # Decorative anatomical illustration is inline SVG so it does not depend on
+    # external image hosting and works after deployment to Streamlit Cloud.
+    anatomy_svg = """
+    <svg viewBox="0 0 360 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustrasi anatomi tubuh manusia">
+      <defs>
+        <linearGradient id="bone" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#a6f4ff"/><stop offset=".48" stop-color="#25aeea"/><stop offset="1" stop-color="#075caa"/>
+        </linearGradient>
+        <linearGradient id="muscle" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffb27b"/><stop offset="1" stop-color="#e75b52"/>
+        </linearGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <g fill="none" stroke="url(#bone)" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+        <!-- head and neck -->
+        <path stroke-width="5" d="M190 22 C165 15 145 32 143 57 C140 79 151 98 169 104 L171 125 L203 126 L205 100 C221 85 226 56 215 36 C209 27 200 23 190 22Z"/>
+        <path stroke-width="2" d="M151 57 Q175 42 215 55 M151 72 Q180 61 218 71 M161 88 Q184 82 210 88 M173 105 L174 124 M201 104 L201 124"/>
+        <!-- rib cage and spine -->
+        <path stroke-width="6" d="M173 126 L160 151 L151 192 L157 230 L177 254 L213 252 L234 230 L237 191 L225 151 L204 126"/>
+        <path stroke-width="3" d="M188 126 L188 246 M168 145 Q188 132 210 145 Q224 157 222 170 Q188 182 163 169 Q159 157 168 145Z"/>
+        <path stroke-width="3" d="M160 177 Q188 192 229 177 M157 190 Q188 207 233 190 M158 204 Q190 220 233 204 M164 220 Q190 235 227 220"/>
+        <path stroke-width="5" d="M176 250 L171 290 L174 335 M211 250 L216 290 L212 335"/>
+        <!-- pelvis -->
+        <path stroke-width="5" d="M173 249 Q151 256 147 277 L165 300 L190 306 L217 299 L236 276 Q230 256 211 249"/>
+        <!-- left arm -->
+        <path stroke-width="7" d="M160 143 L128 165 L100 203 L76 234"/>
+        <path stroke-width="5" d="M128 165 L116 181 L98 204 L87 220"/>
+        <path stroke-width="4" d="M76 234 L64 248 M76 234 L80 251 M76 234 L91 244"/>
+        <!-- right arm -->
+        <path stroke-width="8" d="M226 145 L256 164 L277 201 L297 235"/>
+        <path stroke-width="5" d="M256 164 L267 183 L280 203 L290 222"/>
+        <path stroke-width="4" d="M297 235 L308 249 M297 235 L292 253 M297 235 L282 246"/>
+        <!-- legs -->
+        <path stroke-width="8" d="M171 294 L159 342 L149 383 M216 294 L229 342 L239 383"/>
+        <path stroke-width="5" d="M159 342 L149 383 M229 342 L239 383"/>
+      </g>
+      <g fill="none" stroke="url(#muscle)" stroke-width="9" stroke-linecap="round" opacity=".95" filter="url(#glow)">
+        <path d="M239 158 Q259 163 269 185 L282 207"/>
+        <path d="M252 170 Q268 183 276 203"/>
+      </g>
+      <g fill="#5ce6d1">
+        <circle cx="188" cy="126" r="4"/><circle cx="256" cy="164" r="4"/><circle cx="280" cy="203" r="4"/>
+      </g>
+    </svg>
+    """
+
+    st.markdown(f"""
+    <div class="home-shell">
+      <div class="home-hero-grid">
+        <div>
+          <div class="home-eyebrow">INTERACTIVE BIOMECHANICS PLATFORM</div>
+          <h1 class="home-title">BioMotion Simulator</h1>
+          <div class="home-subtitle">Interactive 2D &amp; 3D Motion System and<br/>Musculoskeletal Modelling</div>
+          <div class="home-description">
+            Aplikasi simulasi biomekanika manusia untuk memodelkan sistem gerak (2D &amp; 3D)
+            dan sistem muskuloskeletal, serta menganalisis hubungan aktivasi otot, gaya otot,
+            torsi sendi, dan gerakan yang dihasilkan.
+          </div>
+          <a class="home-cta" href="#home-modules">Mulai Simulasi&nbsp; →</a>
+        </div>
+        <div class="home-figure">{anatomy_svg}</div>
+      </div>
+      <div class="home-feature-grid" id="home-modules">
+        <div class="home-feature">
+          <div class="home-feature-icon">〽</div>
+          <div class="home-feature-title">Motion System<br/>Modelling</div>
+          <div class="home-feature-desc">Pemodelan &amp; simulasi gerakan 2D dan 3D</div>
+        </div>
+        <div class="home-feature">
+          <div class="home-feature-icon">♧</div>
+          <div class="home-feature-title">Musculoskeletal<br/>Modelling</div>
+          <div class="home-feature-desc">Pemodelan gaya otot, torsi sendi, dan dinamika</div>
+        </div>
+        <div class="home-feature">
+          <div class="home-feature-icon">▥</div>
+          <div class="home-feature-title">Simulation &amp;<br/>Analysis</div>
+          <div class="home-feature-desc">Integrasi model gerak dan otot serta analisis hasil</div>
+        </div>
+      </div>
+    </div>
+    """, unsafe_allow_html=True)
 
 # ---------- MOTION SYSTEM ----------
 elif page == "Motion System":
