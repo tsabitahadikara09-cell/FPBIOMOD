@@ -122,116 +122,79 @@ st.markdown(
         line-height: 1.12;
     }
 
-    /* Exact card-style sidebar navigation. Icons are self-contained SVGs,
-       so no icon font or network request is required. */
-    [data-testid="stSidebar"] [data-testid="stRadio"] > label {
-        display: none !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] {
+    /* Sidebar navigation: real Streamlit buttons, not radio widgets. */
+    [data-testid="stSidebar"] [data-testid="stRadio"] { display: none !important; }
+    [data-testid="stSidebar"] [data-testid="stButton"] {
         width: 100%;
-        box-sizing: border-box;
-        background: #0b1a2b;
-        border: 1px solid #172d43;
-        border-radius: 16px;
-        padding: 10px;
-        margin: 2px 0 14px 0;
+        margin: 0 0 9px 0;
     }
-    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 8px;
+    [data-testid="stSidebar"] [data-testid="stButton"] button {
         width: 100%;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] {
-        box-sizing: border-box;
-        width: 100% !important;
-        min-width: 0;
         min-height: 58px;
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        gap: 0 !important;
-        border: 1px solid #2a4058;
-        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 14px;
         padding: 12px 15px !important;
-        margin: 0 !important;
-        background: #14243a;
-        transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
-        overflow: hidden;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:hover {
-        background: #192e48;
-        border-color: #42617e;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
-        background: #1b4669;
-        border-color: #65adff;
-        box-shadow: 0 0 0 1px rgba(101, 173, 255, .12), 0 4px 14px rgba(0, 0, 0, .12);
-    }
-    /* Remove Streamlit's native radio circle and its reserved layout space. */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child {
-        display: none !important;
-        width: 0 !important;
-        min-width: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:last-child {
-        width: 100%;
-        min-width: 0;
-        flex: 1 1 auto;
-        overflow: visible;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        gap: 13px !important;
-        width: 100%;
-        white-space: nowrap !important;
-        overflow: visible !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        font-size: 1.02rem !important;
-        line-height: 1.25 !important;
-        font-weight: 650 !important;
+        border: 1px solid #2a4058 !important;
+        border-radius: 14px !important;
+        background: #14243a !important;
         color: #edf5ff !important;
+        font-family: 'Inter', sans-serif !important;
+        font-size: 1.02rem !important;
+        font-weight: 650 !important;
+        line-height: 1.25 !important;
+        box-shadow: none !important;
+        transition: background .16s ease, border-color .16s ease;
     }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p::before {
-        content: '' !important;
-        display: inline-block !important;
+    [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
+        background: #192e48 !important;
+        border-color: #42617e !important;
+        color: #ffffff !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"],
+    [data-testid="stSidebar"] [data-testid="stButton"] button[data-testid="stBaseButton-primary"] {
+        background: #1b4669 !important;
+        border: 1px solid #65adff !important;
+        color: #ffffff !important;
+        box-shadow: 0 0 0 1px rgba(101,173,255,.12), 0 4px 14px rgba(0,0,0,.12) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stButton"] button p {
+        margin: 0 !important;
+        color: inherit !important;
+        font-size: inherit !important;
+        font-weight: inherit !important;
+        white-space: nowrap !important;
+    }
+    /* SVG icons are embedded as CSS images; no icon font or emoji is used. */
+    [data-testid="stSidebar"] [class*="st-key-nav_home"] button::before,
+    [data-testid="stSidebar"] [class*="st-key-nav_motion"] button::before,
+    [data-testid="stSidebar"] [class*="st-key-nav_musculoskeletal"] button::before,
+    [data-testid="stSidebar"] [class*="st-key-nav_simulation"] button::before,
+    [data-testid="stSidebar"] [class*="st-key-nav_results"] button::before {
+        content: '';
+        display: inline-block;
         flex: 0 0 20px;
         width: 20px;
         height: 20px;
         background-repeat: no-repeat;
         background-position: center;
         background-size: contain;
-        opacity: .96;
     }
-    /* Home: house */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(1) p::before {
+    [data-testid="stSidebar"] [class*="st-key-nav_home"] button::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E");
     }
-    /* Motion System: movement/graph panel */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(2) p::before {
+    [data-testid="stSidebar"] [class*="st-key-nav_motion"] button::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='m6 15 4-4 3 3 5-6'/%3E%3C/svg%3E");
     }
-    /* Musculoskeletal: bone */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(3) p::before {
+    [data-testid="stSidebar"] [class*="st-key-nav_musculoskeletal"] button::before {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 7.5 16.5 16.5M6 4a3 3 0 0 1 4.2 0l.8.8 2-2a3 3 0 1 1 4.2 4.2l-2 2 .8.8a3 3 0 1 1-4.2 4.2l-.8-.8-2 2A3 3 0 1 1 6.8 11l2-2L8 8.2A3 3 0 0 1 6 4Z'/%3E%3C/svg%3E");
     }
-    /* Simulation: play button */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(4) p::before {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23c8e5f7' stroke='%23c8e5f7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m10 8 6 4-6 4z' fill='%230d2237' stroke='none'/%3E%3C/svg%3E");
+    [data-testid="stSidebar"] [class*="st-key-nav_simulation"] button::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m10 8 6 4-6 4z' fill='%23c8e5f7' stroke='none'/%3E%3C/svg%3E");
     }
-    /* Results: rising chart */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(5) p::before {
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18M6 15l5-5 4 3 6-8'/%3E%3Cpath d='M17 5h4v4'/%3E%3C/svg%3E");
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p::before {
-        filter: brightness(1.12);
+    [data-testid="stSidebar"] [class*="st-key-nav_results"] button::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18M6 15l5-5 4 3 6-8M17 5h4v4'/%3E%3C/svg%3E");
     }
 
     /* Inputs */
@@ -522,24 +485,32 @@ def sidebar_navigation():
             """,
             unsafe_allow_html=True,
         )
-        # Keep option labels semantic and plain; CSS adds consistent line icons.
+        # Five dedicated buttons: avoids radio circles and keeps each menu item
+        # as a full-width navigation card like the reference screenshot.
         pages = [
-            "Home",
-            "Motion System",
-            "Musculoskeletal",
-            "Simulation",
-            "Results",
+            ("Home", "nav_home"),
+            ("Motion System", "nav_motion"),
+            ("Musculoskeletal", "nav_musculoskeletal"),
+            ("Simulation", "nav_simulation"),
+            ("Results", "nav_results"),
         ]
         current = st.session_state.get("navigation", "Home")
-        if current not in pages:
-            current = pages[0]
-        selected = st.radio(
-            "Main navigation",
-            pages,
-            index=pages.index(current),
-            label_visibility="collapsed",
-            key="navigation",
-        )
+        valid_pages = [item[0] for item in pages]
+        if current not in valid_pages:
+            current = "Home"
+            st.session_state["navigation"] = current
+
+        for page_name, widget_key in pages:
+            is_active = current == page_name
+            if st.button(
+                page_name,
+                key=widget_key,
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state["navigation"] = page_name
+                st.rerun()
+        selected = st.session_state.get("navigation", "Home")
         st.markdown(
             "<div style='position:fixed;bottom:18px;color:#71899d;font-size:.8rem;'>"
             "BioMotion Simulator · Version 1.0.0</div>",
