@@ -117,56 +117,79 @@ st.markdown(
         font-weight: 800;
         line-height: 1.12;
     }
+    /* Navigation panel: one inset container with five full-width menu cards. */
     [data-testid="stSidebar"] [data-testid="stRadio"] > label {
         display: none;
     }
+    [data-testid="stSidebar"] [data-testid="stRadio"] {
+        background: linear-gradient(180deg, #0b1a2b 0%, #0a1929 100%);
+        border: 1px solid #172d43;
+        border-radius: 15px;
+        padding: 10px;
+        margin-top: 2px;
+        margin-bottom: 14px;
+    }
     [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
+        display: flex;
+        flex-direction: column;
         gap: 8px;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
-        border: 1px solid transparent;
-        border-radius: 11px;
-        padding: 11px 13px;
-        background: transparent;
-        min-height: 46px;
-        transition: .15s ease;
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 58px;
+        display: flex;
+        align-items: center;
+        border: 1px solid #2a4058;
+        border-radius: 14px;
+        padding: 12px 15px;
+        margin: 0;
+        background: #14243a;
+        transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
-        background: #102d43;
-        border-color: #28516a;
+        background: #192e48;
+        border-color: #42617e;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
-        background: linear-gradient(100deg, #087f7b, #11958d);
-        border-color: #26c6b8;
-        box-shadow: 0 5px 18px rgba(0, 190, 170, .12);
+        background: #1b4669;
+        border-color: #65adff;
+        box-shadow: 0 0 0 1px rgba(101, 173, 255, .12), 0 4px 14px rgba(0, 0, 0, .12);
+    }
+    /* Hide Streamlit's radio dots; the outline icon is the navigation marker. */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label > div:first-child {
+        display: none !important;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] label p {
         display: flex;
         align-items: center;
-        gap: 12px;
-        font-size: .98rem;
+        gap: 13px;
+        margin: 0;
+        font-size: 1.02rem;
+        line-height: 1.25;
         font-weight: 650;
-        color: #edf7ff !important;
+        color: #edf5ff !important;
     }
-    /* Clean navigation icons: Material Symbols, never emoji characters. */
+    /* Outline navigation icons; no emoji or decorative text glyphs. */
     [data-testid="stSidebar"] [data-testid="stRadio"] label p::before {
         font-family: 'Material Symbols Rounded';
-        font-size: 1.28rem;
+        font-size: 1.35rem;
         line-height: 1;
-        font-weight: 500;
+        font-weight: 400;
         font-feature-settings: 'liga';
-        color: #b7d0df;
-        width: 22px;
-        min-width: 22px;
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        color: #b9d4e8;
+        width: 20px;
+        min-width: 20px;
         text-align: center;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(1) p::before { content: 'home'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(2) p::before { content: 'account_tree'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(3) p::before { content: 'accessibility_new'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(2) p::before { content: 'monitoring'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(3) p::before { content: 'bone'; }
     [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(4) p::before { content: 'play_circle'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(5) p::before { content: 'bar_chart'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(5) p::before { content: 'query_stats'; }
     [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p::before {
-        color: #ffffff;
+        color: #d9efff;
     }
 
     /* Inputs */
