@@ -24,7 +24,7 @@ from modules.evaluation import evaluate_simulation, compare_scenarios
 # ============================================================
 st.set_page_config(
     page_title="BioMotion Simulator",
-    page_icon="🦾",
+    page_icon=":material/biotech:",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -36,7 +36,7 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,500,0,0&display=swap');
 
     :root {
         --bg: #061321;
@@ -105,8 +105,11 @@ st.markdown(
     }
     .brand-symbol {
         color: var(--teal);
+        font-family: 'Material Symbols Rounded';
         font-size: 2.35rem;
         line-height: 1;
+        font-weight: 500;
+        font-feature-settings: 'liga';
         text-shadow: 0 0 18px rgba(53,228,208,.4);
     }
     .brand-name {
@@ -138,9 +141,32 @@ st.markdown(
         box-shadow: 0 5px 18px rgba(0, 190, 170, .12);
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] label p {
+        display: flex;
+        align-items: center;
+        gap: 12px;
         font-size: .98rem;
         font-weight: 650;
         color: #edf7ff !important;
+    }
+    /* Clean navigation icons: Material Symbols, never emoji characters. */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label p::before {
+        font-family: 'Material Symbols Rounded';
+        font-size: 1.28rem;
+        line-height: 1;
+        font-weight: 500;
+        font-feature-settings: 'liga';
+        color: #b7d0df;
+        width: 22px;
+        min-width: 22px;
+        text-align: center;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(1) p::before { content: 'home'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(2) p::before { content: 'account_tree'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(3) p::before { content: 'accessibility_new'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(4) p::before { content: 'play_circle'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(5) p::before { content: 'bar_chart'; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p::before {
+        color: #ffffff;
     }
 
     /* Inputs */
@@ -256,7 +282,10 @@ st.markdown(
     }
     .feature-icon {
         color: var(--teal);
+        font-family: 'Material Symbols Rounded';
         font-size: 2rem;
+        font-weight: 500;
+        font-feature-settings: 'liga';
         margin-bottom: 7px;
         line-height: 1;
     }
@@ -422,20 +451,21 @@ def sidebar_navigation():
         st.markdown(
             """
             <div class="brand">
-              <div class="brand-symbol">♟</div>
+              <div class="brand-symbol">directions_run</div>
               <div class="brand-name">BioMotion<br>Simulator</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+        # Keep option labels semantic and plain; CSS adds consistent line icons.
         pages = [
-            "⌂  Home",
-            "⌘  Motion System",
-            "♧  Musculoskeletal",
-            "▷  Simulation",
-            "▥  Results",
+            "Home",
+            "Motion System",
+            "Musculoskeletal",
+            "Simulation",
+            "Results",
         ]
-        current = st.session_state.get("navigation", "⌂  Home")
+        current = st.session_state.get("navigation", "Home")
         if current not in pages:
             current = pages[0]
         selected = st.radio(
@@ -450,7 +480,7 @@ def sidebar_navigation():
             "BioMotion Simulator · Version 1.0.0</div>",
             unsafe_allow_html=True,
         )
-    return selected.split("  ", 1)[1]
+    return selected
 
 
 # ============================================================
@@ -484,7 +514,7 @@ if page == "Home":
             )
             st.write("")
             if st.button("Mulai Simulasi  →", key="home_start", use_container_width=False):
-                st.session_state["navigation"] = "⌘  Motion System"
+                st.session_state["navigation"] = "Motion System"
                 st.rerun()
         with hero_art:
             st.markdown(make_anatomy_svg(), unsafe_allow_html=True)
@@ -492,9 +522,9 @@ if page == "Home":
     st.write("")
     card1, card2, card3 = st.columns(3, gap="medium")
     cards = [
-        ("〽", "Motion System Modelling", "Pemodelan & simulasi gerakan 2D dan 3D"),
-        ("♧", "Musculoskeletal Modelling", "Pemodelan gaya otot, torsi sendi, dan dinamika"),
-        ("▥", "Simulation & Analysis", "Integrasi model gerak dan otot serta analisis hasil"),
+        ("conversion_path", "Motion System Modelling", "Pemodelan & simulasi gerakan 2D dan 3D"),
+        ("accessibility_new", "Musculoskeletal Modelling", "Pemodelan gaya otot, torsi sendi, dan dinamika"),
+        ("analytics", "Simulation & Analysis", "Integrasi model gerak dan otot serta analisis hasil"),
     ]
     for col, (icon, title, desc) in zip((card1, card2, card3), cards):
         with col:
