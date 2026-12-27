@@ -1,4 +1,6 @@
 import streamlit as st
+import base64
+from pathlib import Path
 import numpy as np
 import plotly.graph_objects as go
 
@@ -278,56 +280,118 @@ st.markdown(
         margin-top: -8px;
         margin-bottom: 22px;
     }
+    /* Home page: enlarged hero and feature cards to match the approved mockup. */
+    [data-testid="stVerticalBlockBorderWrapper"]:has(.home-hero-anchor) {
+        background: linear-gradient(112deg, #061827 0%, #071d30 58%, #06263b 100%) !important;
+        border: 1px solid #285a76 !important;
+        border-radius: 22px !important;
+        padding: 20px 26px 16px 26px !important;
+        min-height: 545px;
+        box-shadow: inset 0 0 35px rgba(0, 164, 220, .035);
+    }
+    .home-hero-anchor { display: none; }
+    .home-hero-copy { padding: 12px 8px 12px 4px; }
     .home-title {
-        color: #f3f9ff;
-        font-size: clamp(2.0rem, 3vw, 3.0rem);
+        color: #f5f9ff;
+        font-size: clamp(2.8rem, 4.2vw, 4.15rem);
         font-weight: 850;
-        line-height: 1.08;
-        margin: 0 0 12px 0;
-        letter-spacing: -.04em;
+        line-height: 1.04;
+        margin: 0 0 18px 0;
+        letter-spacing: -.045em;
     }
     .home-subtitle {
-        color: #e5f1fa;
-        font-size: 1.22rem;
-        line-height: 1.35;
-        font-weight: 600;
-        margin-bottom: 14px;
+        color: #edf5fc;
+        font-size: clamp(1.35rem, 1.8vw, 1.8rem);
+        line-height: 1.28;
+        font-weight: 750;
+        margin-bottom: 20px;
+        max-width: 720px;
     }
     .home-description {
-        color: #bfd0df;
-        font-size: .98rem;
-        line-height: 1.62;
-        max-width: 660px;
+        color: #c5d6e5;
+        font-size: clamp(1.05rem, 1.2vw, 1.24rem);
+        line-height: 1.55;
+        max-width: 760px;
     }
-    .feature-card {
-        background: linear-gradient(145deg, #153650, #0c263d);
-        border: 1px solid #2d617e;
-        border-radius: 14px;
-        min-height: 145px;
-        padding: 18px 15px;
+    .home-art-frame {
+        min-height: 495px;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 4px;
+    }
+    .home-art-frame img {
+        display: block;
+        width: min(100%, 560px);
+        height: 510px;
+        object-fit: contain;
+        object-position: center bottom;
+        filter: drop-shadow(0 0 20px rgba(0, 184, 255, .24));
+    }
+    .st-key-home_start button {
+        min-height: 70px !important;
+        padding: 0 34px !important;
+        border-radius: 18px !important;
+        font-size: 1.28rem !important;
+        font-weight: 850 !important;
+        background: linear-gradient(100deg, #2de2cd, #39e9d7) !important;
+        color: #03212a !important;
+        border: 1px solid #54f4e2 !important;
+        box-shadow: 0 7px 22px rgba(25, 220, 200, .13) !important;
+    }
+    .st-key-home_start button:hover {
+        background: #7bfff0 !important;
+        transform: translateY(-2px);
+    }
+    .home-feature-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+        margin-top: 26px;
+    }
+    .home-feature-card {
+        min-height: 195px;
+        padding: 22px 20px 20px;
+        border-radius: 21px;
+        border: 1px solid #2c6684;
+        background: linear-gradient(145deg, rgba(17, 55, 79, .97), rgba(9, 36, 58, .98));
+        box-shadow: 0 9px 24px rgba(0,0,0,.13), inset 0 0 20px rgba(53,228,208,.025);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
         text-align: center;
-        box-shadow: 0 8px 22px rgba(0,0,0,.12);
     }
-    .feature-icon {
-        color: var(--teal);
-        font-family: 'Material Symbols Rounded';
-        font-size: 2rem;
-        font-weight: 500;
-        font-feature-settings: 'liga';
-        margin-bottom: 7px;
-        line-height: 1;
+    .home-feature-icon {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 10px;
+        color: #35e4d0;
+        filter: drop-shadow(0 0 7px rgba(53,228,208,.16));
     }
-    .feature-title {
+    .home-feature-title {
         color: #f4f9ff;
-        font-weight: 800;
-        font-size: 1rem;
+        font-weight: 850;
+        font-size: clamp(1.15rem, 1.35vw, 1.42rem);
         line-height: 1.3;
-        margin-bottom: 8px;
+        margin-bottom: 9px;
     }
-    .feature-desc {
-        color: #bfd0df;
-        font-size: .84rem;
-        line-height: 1.4;
+    .home-feature-desc {
+        color: #c5d7e6;
+        font-size: clamp(.98rem, 1.05vw, 1.12rem);
+        line-height: 1.45;
+    }
+    @media (max-width: 1050px) {
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.home-hero-anchor) { min-height: 0; }
+        .home-art-frame { min-height: 360px; }
+        .home-art-frame img { height: 380px; }
+        .home-feature-grid { gap: 12px; }
+    }
+    @media (max-width: 720px) {
+        .home-feature-grid { grid-template-columns: 1fr; }
+        .home-art-frame { min-height: 280px; }
+        .home-art-frame img { height: 300px; }
     }
     .summary-label {
         color: #9fb6c9;
@@ -529,21 +593,29 @@ page = sidebar_navigation()
 # 1. HOME / DASHBOARD
 # ============================================================
 if page == "Home":
+    anatomy_path = Path(__file__).parent / "assets" / "anatomy_skeleton.png"
+    with open(anatomy_path, "rb") as anatomy_file:
+        anatomy_b64 = base64.b64encode(anatomy_file.read()).decode("ascii")
+
     with st.container(border=True):
-        hero_text, hero_art = st.columns([1.28, 0.92], gap="large")
+        st.markdown("<div class='home-hero-anchor'></div>", unsafe_allow_html=True)
+        hero_text, hero_art = st.columns([1.12, 0.88], gap="large")
         with hero_text:
             st.markdown(
                 """
-                <div class="eyebrow">INTERACTIVE BIOMECHANICS PLATFORM</div>
-                <div class="home-title">BioMotion Simulator</div>
-                <div class="home-subtitle">
+                <div class="home-hero-copy">
+                  <div class="eyebrow">INTERACTIVE BIOMECHANICS PLATFORM</div>
+                  <div class="home-title">BioMotion Simulator</div>
+                  <div class="home-subtitle">
                     Interactive 2D &amp; 3D Motion System and<br>
                     Musculoskeletal Modelling
-                </div>
-                <div class="home-description">
-                    Aplikasi simulasi biomekanika manusia untuk memodelkan sistem gerak
-                    (2D &amp; 3D) dan sistem muskuloskeletal, serta menganalisis hubungan
-                    aktivasi otot, gaya otot, torsi sendi, dan gerakan yang dihasilkan.
+                  </div>
+                  <div class="home-description">
+                    Aplikasi simulasi biomekanika manusia untuk memodelkan sistem
+                    gerak (2D &amp; 3D) dan sistem muskuloskeletal, serta menganalisis
+                    hubungan aktivasi otot, gaya otot, torsi sendi, dan gerakan yang
+                    dihasilkan.
+                  </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -553,27 +625,46 @@ if page == "Home":
                 st.session_state["navigation"] = "Motion System"
                 st.rerun()
         with hero_art:
-            st.markdown(make_anatomy_svg(), unsafe_allow_html=True)
-
-    st.write("")
-    card1, card2, card3 = st.columns(3, gap="medium")
-    cards = [
-        ("conversion_path", "Motion System Modelling", "Pemodelan & simulasi gerakan 2D dan 3D"),
-        ("accessibility_new", "Musculoskeletal Modelling", "Pemodelan gaya otot, torsi sendi, dan dinamika"),
-        ("analytics", "Simulation & Analysis", "Integrasi model gerak dan otot serta analisis hasil"),
-    ]
-    for col, (icon, title, desc) in zip((card1, card2, card3), cards):
-        with col:
             st.markdown(
                 f"""
-                <div class="feature-card">
-                  <div class="feature-icon">{icon}</div>
-                  <div class="feature-title">{title}</div>
-                  <div class="feature-desc">{desc}</div>
+                <div class="home-art-frame">
+                  <img src="data:image/png;base64,{anatomy_b64}"
+                       alt="Ilustrasi kerangka manusia dengan otot biceps disorot"
+                       loading="eager" />
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+
+    st.markdown(
+        """
+        <div class="home-feature-grid">
+          <div class="home-feature-card">
+            <svg class="home-feature-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"/><circle cx="36" cy="36" r="5"/>
+              <circle cx="35" cy="12" r="4"/><path d="M17 12h10a8 8 0 0 1 8 8v11M31 36H21a8 8 0 0 1-8-8v-3"/>
+            </svg>
+            <div class="home-feature-title">Motion System Modelling</div>
+            <div class="home-feature-desc">Pemodelan &amp; simulasi gerakan 2D dan 3D</div>
+          </div>
+          <div class="home-feature-card">
+            <svg class="home-feature-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="24" cy="8" r="4"/><path d="M24 14v25M10 19l14 4 14-4M15 40l9-13 9 13"/>
+            </svg>
+            <div class="home-feature-title">Musculoskeletal Modelling</div>
+            <div class="home-feature-desc">Pemodelan gaya otot, torsi sendi, dan dinamika</div>
+          </div>
+          <div class="home-feature-card">
+            <svg class="home-feature-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="5" width="36" height="38" rx="3"/><path d="M14 34V25M23 34V17M32 34V11"/>
+            </svg>
+            <div class="home-feature-title">Simulation &amp; Analysis</div>
+            <div class="home-feature-desc">Integrasi model gerak dan otot serta analisis hasil</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # ============================================================
