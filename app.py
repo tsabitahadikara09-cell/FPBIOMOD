@@ -8,7 +8,6 @@ from modules.motion_system import (
     make_2d_arm_figure,
     make_3d_arm_figure,
     motion_curves,
-    joint_positions_3d,
 )
 from modules.musculoskeletal import (
     hill_muscle_result,
@@ -19,6 +18,7 @@ from modules.musculoskeletal import (
 )
 from modules.simulation import run_elbow_simulation
 from modules.evaluation import evaluate_simulation, compare_scenarios
+from modules.model_3d import build_wrist_figure
 
 
 # ============================================================
@@ -556,6 +556,7 @@ def sidebar_navigation():
             ("Motion System", "nav_motion"),
             ("Musculoskeletal", "nav_musculoskeletal"),
             ("Simulation", "nav_simulation"),
+            ("3D Model", "nav_model_3d"),
             ("Results", "nav_results"),
         ]
         current = st.session_state.get("navigation", "Home")
@@ -690,10 +691,10 @@ if page == "Home":
 elif page == "Motion System":
     section_title(
         "Motion System Modelling",
-        "Konfigurasi parameter simulasi gerakan 2D dan 3D.",
+        "Konfigurasi parameter simulasi gerakan 2D.",
     )
     config_tab, visual_tab = st.tabs(
-        ["Simulation Configuration", "2D & 3D Visualization"]
+        ["Simulation Configuration", "2D Visualization"]
     )
 
     with config_tab:
@@ -803,8 +804,7 @@ elif page == "Motion System":
             visual_angles = saved["angle"]
             visual_velocity = saved["velocity"]
 
-        view2d, view3d = st.tabs(["2D Simulation", "3D Simulation"])
-        with view2d:
+        with st.container():
             figure_col, metrics_col = st.columns([1.45, 0.8], gap="large")
             with figure_col:
                 with st.container(border=True):
@@ -866,55 +866,77 @@ elif page == "Motion System":
                         config={"displayModeBar": False},
                     )
 
-        with view3d:
-            model_col, info_col = st.columns([1.45, 0.8], gap="large")
-            with model_col:
-                with st.container(border=True):
-                    st.subheader("3D Motion Visualization")
-                    angle_3d_index = st.slider(
-                        "3D Playback position",
-                        0,
-                        len(visual_t) - 1,
-                        len(visual_t) - 1,
-                        key="motion_3d_playback",
-                    )
-                    st.plotly_chart(
-                        style_plot(
-                            make_3d_arm_figure(
-                                float(visual_angles[angle_3d_index]),
-                                visual_upper,
-                                visual_fore,
-                            ),
-                            500,
-                            True,
-                        ),
-                        use_container_width=True,
-                        config={"displayModeBar": False},
-                    )
-            with info_col:
-                with st.container(border=True):
-                    st.subheader("3D Joint Coordinates")
-                    elbow, wrist = joint_positions_3d(
-                        float(visual_angles[angle_3d_index]),
-                        visual_upper,
-                        visual_fore,
-                    )
-                    st.write("**Elbow position**")
-                    st.code(
-                        f"x: {elbow[0]:.3f} m\n"
-                        f"y: {elbow[1]:.3f} m\n"
-                        f"z: {elbow[2]:.3f} m"
-                    )
-                    st.write("**Wrist position**")
-                    st.code(
-                        f"x: {wrist[0]:.3f} m\n"
-                        f"y: {wrist[1]:.3f} m\n"
-                        f"z: {wrist[2]:.3f} m"
-                    )
-                    st.metric(
-                        "Current angle",
-                        f"{visual_angles[angle_3d_index]:.1f}°",
-                    )
+
+
+# ============================================================
+# 3D WRIST MODEL
+# ============================================================
+elif page == "3D Model":
+    section_title(
+        "3D Wrist Model",
+        "Interactive anatomical visualization of the wrist, FCR and FCU muscles.",
+    )
+    model_col, control_col = st.columns([1.55, 0.9], gap="large")
+    with model_col:
+        with st.container(border=True):
+            st.subheader("Anatomical Wrist Visualization")
+            st.caption("Drag to rotate · scroll to zoom · use the controls to inspect anatomy")
+            bone_col, soft_col = st.columns(2)
+            with bone_col:
+                st.markdown("**Anatomical Structures**")
+                show_radius = st.checkbox("Radius", True, key="wrist_radius")
+                show_ulna = st.checkbox("Ulna", True, key="wrist_ulna")
+                show_carpals = st.checkbox("Carpal Bones", True, key="wrist_carpals")
+                show_metacarpals = st.checkbox("Metacarpals", True, key="wrist_metacarpals")
+                show_phalanges = st.checkbox("Phalanges", True, key="wrist_phalanges")
+            with soft_col:
+                st.markdown("**Muscles & Tendons**")
+                show_fcr = st.checkbox("FCR Muscle", True, key="wrist_fcr")
+                show_fcu = st.checkbox("FCU Muscle", True, key="wrist_fcu")
+                show_fcr_tendon = st.checkbox("FCR Tendon", True, key="wrist_fcr_tendon")
+                show_fcu_tendon = st.checkbox("FCU Tendon", True, key="wrist_fcu_tendon")
+            fig = build_wrist_figure(
+                show_radius=show_radius, show_ulna=show_ulna,
+                show_carpals=show_carpals, show_metacarpals=show_metacarpals,
+                show_phalanges=show_phalanges, show_fcr=show_fcr,
+                show_fcu=show_fcu, show_fcr_tendon=show_fcr_tendon,
+                show_fcu_tendon=show_fcu_tendon,
+                fcr_activation=st.session_state.get("wrist_fcr_activation", 70),
+                fcu_activation=st.session_state.get("wrist_fcu_activation", 10),
+            )
+            st.plotly_chart(
+                fig, use_container_width=True,
+                config={"displayModeBar": True, "displaylogo": False,
+                        "modeBarButtonsToRemove": ["lasso3d", "select3d"]},
+            )
+    with control_col:
+        with st.container(border=True):
+            st.subheader("Muscle Activation")
+            st.caption("Adjust the activation level of each muscle (0–100%).")
+            fcr_activation = st.slider(
+                "FCR Activation (%)", 0, 100,
+                int(st.session_state.get("wrist_fcr_activation", 70)),
+                key="wrist_fcr_activation",
+            )
+            fcu_activation = st.slider(
+                "FCU Activation (%)", 0, 100,
+                int(st.session_state.get("wrist_fcu_activation", 10)),
+                key="wrist_fcu_activation",
+            )
+            metric_a, metric_b = st.columns(2)
+            metric_a.metric("FCR", f"{fcr_activation}%")
+            metric_b.metric("FCU", f"{fcu_activation}%")
+        with st.container(border=True):
+            st.subheader("Simulation Playback")
+            playback = st.slider("Playback position (s)", 0.0, 5.0, 0.0, 0.01, key="wrist_playback")
+            st.caption(f"Current time: {playback:.2f} s")
+            speed = st.selectbox("Playback speed", ["0.5×", "1.0×", "1.5×", "2.0×"], index=1, key="wrist_playback_speed")
+            b1, b2 = st.columns(2)
+            if b1.button("Reset Playback", use_container_width=True, key="wrist_reset"):
+                st.session_state["wrist_playback"] = 0.0
+                st.rerun()
+            b2.button("Update Model", use_container_width=True, key="wrist_update")
+    st.caption("Model 3D dibangun dari geometri prosedural untuk tujuan edukasi; bukan rekonstruksi klinis atau alat diagnosis.")
 
 
 # ============================================================
