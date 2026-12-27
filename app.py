@@ -3,431 +3,1335 @@ import numpy as np
 import plotly.graph_objects as go
 
 from modules.motion_system import (
-    make_2d_arm_figure, make_3d_arm_figure, motion_curves,
-    joint_positions_2d, joint_positions_3d
+    make_2d_arm_figure,
+    make_3d_arm_figure,
+    motion_curves,
+    joint_positions_3d,
 )
 from modules.musculoskeletal import (
-    hill_muscle_result, activation_curve, force_length_curve,
-    force_velocity_curve, torque_curve
+    hill_muscle_result,
+    activation_curve,
+    force_length_curve,
+    force_velocity_curve,
+    torque_curve,
 )
 from modules.simulation import run_elbow_simulation
 from modules.evaluation import evaluate_simulation, compare_scenarios
 
-st.set_page_config(page_title="BioMotion Simulator", page_icon="🦾", layout="wide")
 
-# ---------- Styling ----------
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
-.stApp { background: #071321; color: #e8f1fb; }
-[data-testid="stSidebar"] { background: #0b1b2d; border-right: 1px solid #1d3a53; }
-[data-testid="stSidebar"] * { color: #e8f1fb !important; }
-.block-container { padding-top: 1.5rem; padding-bottom: 2rem; max-width: 1600px; }
-h1, h2, h3 { color: #f1f7ff !important; }
-p, label, .stMarkdown { color: #d7e4f2; }
-div[data-testid="stMetric"] { background: #10243a; border: 1px solid #24445f; padding: 13px 15px; border-radius: 12px; }
-div[data-testid="stMetricLabel"] { color: #9eb7cb !important; }
-div[data-testid="stMetricValue"] { color: #5ce6d1 !important; }
-.stButton > button { background: linear-gradient(90deg,#35d6c4,#5cebd7); color: #06202b; border: 0; border-radius: 9px; font-weight: 700; }
-.stButton > button:hover { background: #8af5e7; color: #06202b; border: 0; }
-div[data-baseweb="select"] > div, .stNumberInput input, .stTextInput input { background: #10243a; color: #e8f1fb; border-color: #31536e; }
-div[data-testid="stTabs"] button { color: #d9e8f5; }
-.panel { background: #0d2034; border: 1px solid #284965; border-radius: 13px; padding: 15px; }
-.subtle { color: #91aabe; font-size: 0.88rem; }
-.kicker { color: #5ce6d1; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .75rem; }
+# ============================================================
+# PAGE CONFIGURATION
+# ============================================================
+st.set_page_config(
+    page_title="BioMotion Simulator",
+    page_icon="🦾",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
-/* Home dashboard refinement */
-[data-testid="stSidebar"] { min-width: 185px; max-width: 185px; }
-[data-testid="stSidebar"] .block-container { padding-top: 1rem; }
-[data-testid="stSidebar"] [data-testid="stRadio"] > label { display:none; }
-[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] { gap: 5px; }
-[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
-    background: transparent; border-radius: 9px; padding: 7px 10px; margin: 0;
-    border: 1px solid transparent; transition: all .15s ease;
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
-    background: #132f43; border-color: #28566c;
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
-    background: linear-gradient(90deg,#087c78,#126f70); border-color: #1b9d98;
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label p {
-    color: #eaf7ff !important; font-size: .82rem; font-weight: 600;
-}
-.home-shell {
-    background: radial-gradient(circle at 82% 40%, rgba(0,164,220,.16), transparent 27%),
-                linear-gradient(110deg,#0a1a2b 0%,#0b1b2e 58%,#0a2035 100%);
-    border: 1px solid #24445f; border-radius: 16px; overflow: hidden;
-    padding: 25px 27px 17px; min-height: 455px; position: relative;
-    box-shadow: 0 12px 35px rgba(0,0,0,.18);
-}
-.home-eyebrow { color:#54e8dc; font-size:.68rem; letter-spacing:.13em; font-weight:800; margin-bottom:10px; }
-.home-title { color:#eff7ff; font-size:2.15rem; line-height:1.1; font-weight:800; margin:0 0 9px 0; }
-.home-subtitle { color:#e3eef8; font-size:1.05rem; line-height:1.35; font-weight:500; margin:0 0 10px; max-width:510px; }
-.home-description { color:#c0d1df; font-size:.82rem; line-height:1.55; max-width:510px; margin-bottom:15px; }
-.home-cta {
-    display:inline-block; background:linear-gradient(90deg,#4de3d3,#31cbbd);
-    color:#06212c !important; text-decoration:none; font-weight:800; font-size:.8rem;
-    padding:10px 17px; border-radius:8px; box-shadow:0 4px 15px rgba(47,218,202,.16);
-}
-.home-cta:hover { background:#8af5e7; }
-.home-hero-grid { display:grid; grid-template-columns:1.13fr .87fr; gap:8px; align-items:center; }
-.home-figure { min-height:250px; display:flex; justify-content:center; align-items:center; }
-.home-figure svg { width:100%; max-width:340px; height:auto; filter:drop-shadow(0 0 15px rgba(0,177,255,.25)); }
-.home-feature-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:19px; }
-.home-feature {
-    min-height:105px; background:linear-gradient(145deg,rgba(22,52,78,.96),rgba(12,34,55,.96));
-    border:1px solid #315978; border-radius:11px; padding:12px 13px; text-align:center;
-}
-.home-feature-icon { color:#53e5d7; font-size:1.45rem; line-height:1; margin-bottom:6px; }
-.home-feature-title { color:#f0f7ff; font-size:.79rem; font-weight:800; margin-bottom:5px; }
-.home-feature-desc { color:#b7cbdc; font-size:.68rem; line-height:1.4; }
-@media (max-width: 850px) {
-  .home-shell { padding:20px 17px; }
-  .home-hero-grid { grid-template-columns:1fr; }
-  .home-figure { min-height:150px; max-height:190px; }
-  .home-feature-grid { grid-template-columns:1fr; }
-  .home-title { font-size:1.7rem; }
-}
 
-</style>
-""", unsafe_allow_html=True)
+# ============================================================
+# GLOBAL STYLE
+# ============================================================
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-# ---------- Shared helpers ----------
-def section_title(title, subtitle=None):
-    st.markdown(f"<div class='kicker'>BIOMECHANICS WORKSPACE</div><h1 style='margin-bottom:0'>{title}</h1>", unsafe_allow_html=True)
-    if subtitle:
-        st.caption(subtitle)
+    :root {
+        --bg: #061321;
+        --sidebar: #081a2b;
+        --panel: #0d2237;
+        --panel-2: #102b43;
+        --line: #24516d;
+        --text: #f2f8ff;
+        --muted: #a9bfd1;
+        --teal: #35e4d0;
+        --teal-dark: #087f7b;
+        --blue: #42a5f5;
+        --orange: #ffad70;
+    }
 
-def plotly_dark(fig, height=330):
-    fig.update_layout(
-        template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(7,19,33,0.45)", font=dict(color="#dce9f6"),
-        margin=dict(l=12, r=12, t=35, b=12), height=height,
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0)
+    html, body, [class*="css"], [data-testid="stAppViewContainer"] {
+        font-family: 'Inter', sans-serif;
+    }
+    .stApp {
+        background:
+            radial-gradient(circle at 85% 8%, rgba(0, 154, 202, .11), transparent 24%),
+            var(--bg);
+        color: var(--text);
+    }
+    [data-testid="stHeader"] {
+        background: rgba(6, 19, 33, .92);
+    }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0a1c2e 0%, #071626 100%);
+        border-right: 1px solid #1c3b53;
+        min-width: 245px;
+        max-width: 245px;
+    }
+    [data-testid="stSidebar"] > div:first-child {
+        padding-top: 1.35rem;
+    }
+    [data-testid="stSidebar"] * {
+        color: var(--text);
+    }
+    .block-container {
+        max-width: 1780px;
+        padding: 1.65rem 2rem 2.6rem 2rem;
+    }
+    h1, h2, h3, h4 {
+        color: var(--text) !important;
+        letter-spacing: -.025em;
+    }
+    h1 { font-size: 2.05rem !important; font-weight: 800 !important; }
+    h2 { font-size: 1.45rem !important; font-weight: 750 !important; }
+    h3 { font-size: 1.13rem !important; font-weight: 700 !important; }
+    p, label, .stMarkdown, [data-testid="stCaptionContainer"] {
+        color: #d5e3ef;
+    }
+    [data-testid="stCaptionContainer"] p {
+        color: var(--muted) !important;
+        font-size: .91rem;
+    }
+
+    /* Sidebar branding and navigation */
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 5px 8px 28px 8px;
+        color: var(--text);
+    }
+    .brand-symbol {
+        color: var(--teal);
+        font-size: 2.35rem;
+        line-height: 1;
+        text-shadow: 0 0 18px rgba(53,228,208,.4);
+    }
+    .brand-name {
+        font-size: 1.18rem;
+        font-weight: 800;
+        line-height: 1.12;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] > label {
+        display: none;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
+        gap: 8px;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
+        border: 1px solid transparent;
+        border-radius: 11px;
+        padding: 11px 13px;
+        background: transparent;
+        min-height: 46px;
+        transition: .15s ease;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+        background: #102d43;
+        border-color: #28516a;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+        background: linear-gradient(100deg, #087f7b, #11958d);
+        border-color: #26c6b8;
+        box-shadow: 0 5px 18px rgba(0, 190, 170, .12);
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label p {
+        font-size: .98rem;
+        font-weight: 650;
+        color: #edf7ff !important;
+    }
+
+    /* Inputs */
+    div[data-baseweb="select"] > div,
+    .stNumberInput input,
+    .stTextInput input {
+        background: #102a41 !important;
+        color: var(--text) !important;
+        border-color: #31536d !important;
+        border-radius: 9px !important;
+        min-height: 42px;
+    }
+    [data-testid="stSlider"] [data-testid="stThumbValue"] {
+        color: var(--teal) !important;
+    }
+    [data-testid="stSlider"] [data-baseweb="slider"] div[role="slider"] {
+        background: var(--teal) !important;
+    }
+    .stButton > button {
+        min-height: 46px;
+        border: 1px solid #42e8d6;
+        border-radius: 10px;
+        background: linear-gradient(100deg, #31dcca, #42ead8);
+        color: #05212b;
+        font-weight: 800;
+        font-size: .98rem;
+        transition: .15s ease;
+    }
+    .stButton > button:hover {
+        border-color: #8ffff0;
+        background: #8ffff0;
+        color: #05212b;
+        transform: translateY(-1px);
+    }
+    div[data-testid="stMetric"] {
+        background: linear-gradient(145deg, #102b43, #0b2034);
+        border: 1px solid #28516c;
+        border-radius: 13px;
+        padding: 15px 17px;
+        min-height: 105px;
+    }
+    div[data-testid="stMetricLabel"] {
+        color: #a9bfd1 !important;
+        font-size: .86rem !important;
+    }
+    div[data-testid="stMetricValue"] {
+        color: var(--teal) !important;
+        font-size: 1.7rem !important;
+        font-weight: 800 !important;
+    }
+    [data-testid="stTabs"] button {
+        color: #dceaf5 !important;
+        font-weight: 700;
+        font-size: .92rem;
+    }
+    [data-testid="stTabs"] button[aria-selected="true"] {
+        color: #05212b !important;
+        background: var(--teal) !important;
+        border-radius: 9px 9px 0 0;
+    }
+    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+        background: var(--teal) !important;
+    }
+
+    /* Panels and headings */
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(145deg, rgba(16,43,66,.94), rgba(9,29,47,.96));
+        border: 1px solid #28516c !important;
+        border-radius: 15px !important;
+    }
+    .eyebrow {
+        color: var(--teal);
+        font-size: .77rem;
+        font-weight: 800;
+        letter-spacing: .15em;
+        margin-bottom: 13px;
+    }
+    .page-subtitle {
+        color: #b5c9da;
+        font-size: 1rem;
+        margin-top: -8px;
+        margin-bottom: 22px;
+    }
+    .home-title {
+        color: #f3f9ff;
+        font-size: clamp(2.0rem, 3vw, 3.0rem);
+        font-weight: 850;
+        line-height: 1.08;
+        margin: 0 0 12px 0;
+        letter-spacing: -.04em;
+    }
+    .home-subtitle {
+        color: #e5f1fa;
+        font-size: 1.22rem;
+        line-height: 1.35;
+        font-weight: 600;
+        margin-bottom: 14px;
+    }
+    .home-description {
+        color: #bfd0df;
+        font-size: .98rem;
+        line-height: 1.62;
+        max-width: 660px;
+    }
+    .feature-card {
+        background: linear-gradient(145deg, #153650, #0c263d);
+        border: 1px solid #2d617e;
+        border-radius: 14px;
+        min-height: 145px;
+        padding: 18px 15px;
+        text-align: center;
+        box-shadow: 0 8px 22px rgba(0,0,0,.12);
+    }
+    .feature-icon {
+        color: var(--teal);
+        font-size: 2rem;
+        margin-bottom: 7px;
+        line-height: 1;
+    }
+    .feature-title {
+        color: #f4f9ff;
+        font-weight: 800;
+        font-size: 1rem;
+        line-height: 1.3;
+        margin-bottom: 8px;
+    }
+    .feature-desc {
+        color: #bfd0df;
+        font-size: .84rem;
+        line-height: 1.4;
+    }
+    .summary-label {
+        color: #9fb6c9;
+        font-size: .86rem;
+        margin-bottom: 2px;
+    }
+    .summary-value {
+        color: var(--teal);
+        font-weight: 800;
+        font-size: 1.02rem;
+        margin-bottom: 15px;
+    }
+    .small-note {
+        color: #9eb4c6;
+        font-size: .82rem;
+        line-height: 1.5;
+    }
+    .hill-schematic {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 18px 4px;
+        color: #eaf6ff;
+    }
+    .hill-element {
+        min-width: 88px;
+        padding: 13px 8px;
+        border: 1px solid #4a9ab0;
+        border-radius: 9px;
+        text-align: center;
+        background: #102c43;
+        font-weight: 800;
+    }
+    .hill-element span {
+        display: block;
+        color: #adc5d7;
+        font-size: .72rem;
+        font-weight: 500;
+        margin-top: 5px;
+    }
+    .hill-connector {
+        color: var(--teal);
+        font-size: 1.45rem;
+        font-weight: 800;
+    }
+    @media (max-width: 900px) {
+        .block-container { padding: 1rem 1rem 2rem; }
+        .home-title { font-size: 2rem; }
+        [data-testid="stSidebar"] { min-width: 210px; max-width: 210px; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# ============================================================
+# SHARED HELPERS
+# ============================================================
+def section_title(title, subtitle):
+    st.markdown(
+        f"<div class='eyebrow'>BIOMOTION WORKSPACE</div><h1>{title}</h1>"
+        f"<div class='page-subtitle'>{subtitle}</div>",
+        unsafe_allow_html=True,
     )
-    fig.update_xaxes(gridcolor="#203a50", zerolinecolor="#31536e")
-    fig.update_yaxes(gridcolor="#203a50", zerolinecolor="#31536e")
+
+
+def style_plot(fig, height=360, show_legend=True):
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(5,18,31,.45)",
+        font=dict(family="Inter, sans-serif", color="#dceaf5", size=12),
+        margin=dict(l=28, r=24, t=48, b=34),
+        height=height,
+        showlegend=show_legend,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="left",
+            x=0,
+            bgcolor="rgba(0,0,0,0)",
+        ),
+    )
+    fig.update_xaxes(gridcolor="#244258", zerolinecolor="#31536d")
+    fig.update_yaxes(gridcolor="#244258", zerolinecolor="#31536d")
     return fig
 
-def sidebar():
-    st.sidebar.markdown("""
-    <div style="display:flex;align-items:center;gap:10px;margin:3px 0 25px 2px;">
-      <div style="font-size:30px;color:#5ce6d1;line-height:1;">♧</div>
-      <div style="font-weight:800;color:#f1f7ff;font-size:15px;line-height:1.2;">
-        BioMotion<br/>Simulator
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
-    pages = ["Home", "Motion System", "Musculoskeletal", "Simulation", "Results"]
-    choice = st.sidebar.radio("NAVIGATION", pages, index=0, label_visibility="collapsed")
-    return choice
 
-page = sidebar()
-
-# ---------- HOME ----------
-if page == "Home":
-    # Decorative anatomical illustration is inline SVG so it does not depend on
-    # external image hosting and works after deployment to Streamlit Cloud.
-    anatomy_svg = """
-    <svg viewBox="0 0 360 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustrasi anatomi tubuh manusia">
+def make_anatomy_svg():
+    """Self-contained decorative illustration for the Home dashboard."""
+    return r"""
+    <svg viewBox="0 0 430 500" xmlns="http://www.w3.org/2000/svg"
+         style="width:100%;max-width:440px;height:auto;filter:drop-shadow(0 0 18px rgba(0,175,255,.28));">
       <defs>
-        <linearGradient id="bone" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#a6f4ff"/><stop offset=".48" stop-color="#25aeea"/><stop offset="1" stop-color="#075caa"/>
+        <linearGradient id="bmBone" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#b6f7ff"/>
+          <stop offset=".5" stop-color="#2ab9f2"/>
+          <stop offset="1" stop-color="#075d9f"/>
         </linearGradient>
-        <linearGradient id="muscle" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#ffb27b"/><stop offset="1" stop-color="#e75b52"/>
+        <linearGradient id="bmMuscle" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffc08a"/>
+          <stop offset="1" stop-color="#ed5e59"/>
         </linearGradient>
-        <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="bmGlow">
+          <feGaussianBlur stdDeviation="4" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
       </defs>
-      <g fill="none" stroke="url(#bone)" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
-        <!-- head and neck -->
-        <path stroke-width="5" d="M190 22 C165 15 145 32 143 57 C140 79 151 98 169 104 L171 125 L203 126 L205 100 C221 85 226 56 215 36 C209 27 200 23 190 22Z"/>
-        <path stroke-width="2" d="M151 57 Q175 42 215 55 M151 72 Q180 61 218 71 M161 88 Q184 82 210 88 M173 105 L174 124 M201 104 L201 124"/>
-        <!-- rib cage and spine -->
-        <path stroke-width="6" d="M173 126 L160 151 L151 192 L157 230 L177 254 L213 252 L234 230 L237 191 L225 151 L204 126"/>
-        <path stroke-width="3" d="M188 126 L188 246 M168 145 Q188 132 210 145 Q224 157 222 170 Q188 182 163 169 Q159 157 168 145Z"/>
-        <path stroke-width="3" d="M160 177 Q188 192 229 177 M157 190 Q188 207 233 190 M158 204 Q190 220 233 204 M164 220 Q190 235 227 220"/>
-        <path stroke-width="5" d="M176 250 L171 290 L174 335 M211 250 L216 290 L212 335"/>
-        <!-- pelvis -->
-        <path stroke-width="5" d="M173 249 Q151 256 147 277 L165 300 L190 306 L217 299 L236 276 Q230 256 211 249"/>
-        <!-- left arm -->
-        <path stroke-width="7" d="M160 143 L128 165 L100 203 L76 234"/>
-        <path stroke-width="5" d="M128 165 L116 181 L98 204 L87 220"/>
-        <path stroke-width="4" d="M76 234 L64 248 M76 234 L80 251 M76 234 L91 244"/>
-        <!-- right arm -->
-        <path stroke-width="8" d="M226 145 L256 164 L277 201 L297 235"/>
-        <path stroke-width="5" d="M256 164 L267 183 L280 203 L290 222"/>
-        <path stroke-width="4" d="M297 235 L308 249 M297 235 L292 253 M297 235 L282 246"/>
-        <!-- legs -->
-        <path stroke-width="8" d="M171 294 L159 342 L149 383 M216 294 L229 342 L239 383"/>
-        <path stroke-width="5" d="M159 342 L149 383 M229 342 L239 383"/>
+      <g fill="none" stroke="url(#bmBone)" stroke-linecap="round" stroke-linejoin="round"
+         filter="url(#bmGlow)">
+        <path stroke-width="6" d="M214 24 C177 18 154 47 158 86 C160 111 176 132 198 139
+          L197 163 L242 163 L239 136 C262 115 271 80 257 49 C247 29 232 23 214 24Z"/>
+        <path stroke-width="2.5" d="M164 67 Q210 43 258 67 M163 88 Q210 67 263 89
+          M176 111 Q213 96 250 111 M198 139 L199 163 M239 138 L240 163"/>
+        <path stroke-width="8" d="M198 163 L166 187 L151 242 L166 298 L196 326
+          L252 326 L282 298 L294 242 L277 187 L242 163"/>
+        <path stroke-width="4" d="M220 164 L221 318 M178 191 Q220 173 264 191
+          M163 214 Q220 240 285 214 M157 235 Q220 263 289 235
+          M160 258 Q220 285 286 258 M169 280 Q220 306 276 280
+          M184 301 Q220 319 262 301"/>
+        <path stroke-width="6" d="M169 322 Q142 333 139 365 L174 394 L218 401
+          L263 394 L297 365 Q290 334 253 322"/>
+        <path stroke-width="8" d="M170 184 L126 207 L94 258 L65 300
+          M275 184 L316 207 L345 257 L369 300"/>
+        <path stroke-width="5" d="M126 207 L111 236 L94 258 L78 281
+          M316 207 L330 235 L345 257 L359 281"/>
+        <path stroke-width="5" d="M65 300 L49 319 M65 300 L70 323 M65 300 L84 312
+          M369 300 L385 319 M369 300 L364 323 M369 300 L350 312"/>
+        <path stroke-width="8" d="M185 394 L177 446 L165 490 M250 394 L259 446 L270 490"/>
       </g>
-      <g fill="none" stroke="url(#muscle)" stroke-width="9" stroke-linecap="round" opacity=".95" filter="url(#glow)">
-        <path d="M239 158 Q259 163 269 185 L282 207"/>
-        <path d="M252 170 Q268 183 276 203"/>
+      <g fill="none" stroke="url(#bmMuscle)" stroke-width="13" stroke-linecap="round"
+         filter="url(#bmGlow)">
+        <path d="M282 190 Q311 201 325 231 L342 259"/>
+        <path d="M294 203 Q316 221 330 249"/>
       </g>
-      <g fill="#5ce6d1">
-        <circle cx="188" cy="126" r="4"/><circle cx="256" cy="164" r="4"/><circle cx="280" cy="203" r="4"/>
+      <g fill="#4ce8d8">
+        <circle cx="220" cy="163" r="5"/><circle cx="316" cy="207" r="5"/>
+        <circle cx="345" cy="257" r="5"/>
       </g>
     </svg>
     """
 
-    st.markdown(f"""
-    <div class="home-shell">
-      <div class="home-hero-grid">
-        <div>
-          <div class="home-eyebrow">INTERACTIVE BIOMECHANICS PLATFORM</div>
-          <h1 class="home-title">BioMotion Simulator</h1>
-          <div class="home-subtitle">Interactive 2D &amp; 3D Motion System and<br/>Musculoskeletal Modelling</div>
-          <div class="home-description">
-            Aplikasi simulasi biomekanika manusia untuk memodelkan sistem gerak (2D &amp; 3D)
-            dan sistem muskuloskeletal, serta menganalisis hubungan aktivasi otot, gaya otot,
-            torsi sendi, dan gerakan yang dihasilkan.
-          </div>
-          <a class="home-cta" href="#home-modules">Mulai Simulasi&nbsp; →</a>
-        </div>
-        <div class="home-figure">{anatomy_svg}</div>
-      </div>
-      <div class="home-feature-grid" id="home-modules">
-        <div class="home-feature">
-          <div class="home-feature-icon">〽</div>
-          <div class="home-feature-title">Motion System<br/>Modelling</div>
-          <div class="home-feature-desc">Pemodelan &amp; simulasi gerakan 2D dan 3D</div>
-        </div>
-        <div class="home-feature">
-          <div class="home-feature-icon">♧</div>
-          <div class="home-feature-title">Musculoskeletal<br/>Modelling</div>
-          <div class="home-feature-desc">Pemodelan gaya otot, torsi sendi, dan dinamika</div>
-        </div>
-        <div class="home-feature">
-          <div class="home-feature-icon">▥</div>
-          <div class="home-feature-title">Simulation &amp;<br/>Analysis</div>
-          <div class="home-feature-desc">Integrasi model gerak dan otot serta analisis hasil</div>
-        </div>
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
 
-# ---------- MOTION SYSTEM ----------
+def sidebar_navigation():
+    with st.sidebar:
+        st.markdown(
+            """
+            <div class="brand">
+              <div class="brand-symbol">♟</div>
+              <div class="brand-name">BioMotion<br>Simulator</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        pages = [
+            "⌂  Home",
+            "⌘  Motion System",
+            "♧  Musculoskeletal",
+            "▷  Simulation",
+            "▥  Results",
+        ]
+        current = st.session_state.get("navigation", "⌂  Home")
+        if current not in pages:
+            current = pages[0]
+        selected = st.radio(
+            "Main navigation",
+            pages,
+            index=pages.index(current),
+            label_visibility="collapsed",
+            key="navigation",
+        )
+        st.markdown(
+            "<div style='position:fixed;bottom:18px;color:#71899d;font-size:.8rem;'>"
+            "BioMotion Simulator · Version 1.0.0</div>",
+            unsafe_allow_html=True,
+        )
+    return selected.split("  ", 1)[1]
+
+
+# ============================================================
+# NAVIGATION
+# ============================================================
+page = sidebar_navigation()
+
+
+# ============================================================
+# 1. HOME / DASHBOARD
+# ============================================================
+if page == "Home":
+    with st.container(border=True):
+        hero_text, hero_art = st.columns([1.28, 0.92], gap="large")
+        with hero_text:
+            st.markdown(
+                """
+                <div class="eyebrow">INTERACTIVE BIOMECHANICS PLATFORM</div>
+                <div class="home-title">BioMotion Simulator</div>
+                <div class="home-subtitle">
+                    Interactive 2D &amp; 3D Motion System and<br>
+                    Musculoskeletal Modelling
+                </div>
+                <div class="home-description">
+                    Aplikasi simulasi biomekanika manusia untuk memodelkan sistem gerak
+                    (2D &amp; 3D) dan sistem muskuloskeletal, serta menganalisis hubungan
+                    aktivasi otot, gaya otot, torsi sendi, dan gerakan yang dihasilkan.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.write("")
+            if st.button("Mulai Simulasi  →", key="home_start", use_container_width=False):
+                st.session_state["navigation"] = "⌘  Motion System"
+                st.rerun()
+        with hero_art:
+            st.markdown(make_anatomy_svg(), unsafe_allow_html=True)
+
+    st.write("")
+    card1, card2, card3 = st.columns(3, gap="medium")
+    cards = [
+        ("〽", "Motion System Modelling", "Pemodelan & simulasi gerakan 2D dan 3D"),
+        ("♧", "Musculoskeletal Modelling", "Pemodelan gaya otot, torsi sendi, dan dinamika"),
+        ("▥", "Simulation & Analysis", "Integrasi model gerak dan otot serta analisis hasil"),
+    ]
+    for col, (icon, title, desc) in zip((card1, card2, card3), cards):
+        with col:
+            st.markdown(
+                f"""
+                <div class="feature-card">
+                  <div class="feature-icon">{icon}</div>
+                  <div class="feature-title">{title}</div>
+                  <div class="feature-desc">{desc}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+
+# ============================================================
+# 2. MOTION SYSTEM MODELLING
+# ============================================================
 elif page == "Motion System":
-    section_title("Motion System Modelling", "Simulasi kinematika anggota tubuh dalam bidang 2D dan ruang 3D.")
-    mode = st.segmented_control("Mode simulasi", ["2D Simulation", "3D Simulation"], default="2D Simulation")
-    a, b, c = st.columns([0.9, 1.35, 1.0], gap="medium")
-    with a:
-        st.markdown("<div class='panel'>", unsafe_allow_html=True)
-        st.markdown("### Parameter gerakan")
-        limb = st.selectbox("Anggota tubuh", ["Upper Limb (Lengan)"])
-        movement = st.selectbox("Jenis gerakan", ["Elbow Flexion – Extension"])
-        start_deg = st.slider("Sudut awal (°)", 0, 150, 0)
-        end_deg = st.slider("Sudut akhir (°)", 0, 150, 120)
-        duration = st.slider("Durasi (s)", 1.0, 10.0, 5.0, 0.5)
-        upper_len = st.slider("Panjang humerus (m)", 0.20, 0.40, 0.30, 0.01)
-        fore_len = st.slider("Panjang forearm (m)", 0.18, 0.36, 0.26, 0.01)
-        run_motion = st.button("▶ Jalankan Simulasi", use_container_width=True)
-        st.markdown("</div>", unsafe_allow_html=True)
-    theta = np.linspace(start_deg, end_deg, 100)
-    t = np.linspace(0, duration, 100)
-    if mode == "2D Simulation":
-        with b:
-            st.markdown("<div class='panel'>", unsafe_allow_html=True)
-            st.markdown("### Visualisasi gerakan 2D")
-            chosen = end_deg if run_motion or "motion_angle" not in st.session_state else st.session_state["motion_angle"]
-            st.plotly_chart(plotly_dark(make_2d_arm_figure(chosen, upper_len, fore_len), 390), use_container_width=True, config={"displayModeBar": False})
-            st.markdown("</div>", unsafe_allow_html=True)
-        with c:
-            st.markdown("<div class='panel'>", unsafe_allow_html=True)
-            st.markdown("### Informasi gerakan")
-            st.metric("Sudut target", f"{end_deg:.1f}°")
-            st.metric("Rentang gerak", f"{abs(end_deg-start_deg):.1f}°")
-            st.metric("Kecepatan rata-rata", f"{abs(end_deg-start_deg)/duration:.1f} °/s")
-            st.markdown("### Grafik hasil")
-            fig = go.Figure()
-            fig.add_trace(go.Scatter(x=t, y=np.linspace(start_deg,end_deg,100), name="Sudut sendi", line=dict(color="#45e4d2", width=3)))
-            fig.update_layout(xaxis_title="Waktu (s)", yaxis_title="Sudut (°)")
-            st.plotly_chart(plotly_dark(fig, 250), use_container_width=True, config={"displayModeBar": False})
-            st.markdown("</div>", unsafe_allow_html=True)
-    else:
-        with b:
-            st.markdown("<div class='panel'>", unsafe_allow_html=True)
-            st.markdown("### Visualisasi gerakan 3D")
-            st.plotly_chart(plotly_dark(make_3d_arm_figure(end_deg, upper_len, fore_len), 390), use_container_width=True, config={"displayModeBar": False})
-            st.markdown("</div>", unsafe_allow_html=True)
-        with c:
-            st.markdown("<div class='panel'>", unsafe_allow_html=True)
-            st.markdown("### Informasi gerakan")
-            elbow, wrist = joint_positions_3d(end_deg, upper_len, fore_len)
-            st.metric("Sudut siku", f"{end_deg:.1f}°")
-            st.write(f"Posisi siku: ({elbow[0]:.2f}, {elbow[1]:.2f}, {elbow[2]:.2f}) m")
-            st.write(f"Posisi pergelangan: ({wrist[0]:.2f}, {wrist[1]:.2f}, {wrist[2]:.2f}) m")
-            st.markdown("**Lintasan ujung lengan bawah**")
-            positions = [joint_positions_3d(x, upper_len, fore_len)[1] for x in theta]
-            arr = np.array(positions)
-            fig = go.Figure(go.Scatter3d(x=arr[:,0], y=arr[:,1], z=arr[:,2], mode="lines", line=dict(color="#45e4d2", width=6)))
-            fig.update_layout(scene=dict(xaxis_title="X (m)", yaxis_title="Y (m)", zaxis_title="Z (m)"))
-            st.plotly_chart(plotly_dark(fig, 250), use_container_width=True, config={"displayModeBar": False})
-            st.markdown("</div>", unsafe_allow_html=True)
-    st.caption("Catatan: visualisasi ini menggunakan model lengan 2-segmen sederhana dengan sendi siku sebagai satu derajat kebebasan.")
+    section_title(
+        "Motion System Modelling",
+        "Konfigurasi parameter simulasi gerakan 2D dan 3D.",
+    )
+    config_tab, visual_tab = st.tabs(
+        ["Simulation Configuration", "2D & 3D Visualization"]
+    )
 
-# ---------- MUSCULOSKELETAL ----------
+    with config_tab:
+        params_col, summary_col = st.columns([1.55, 0.9], gap="large")
+        with params_col:
+            with st.container(border=True):
+                st.subheader("Simulation Parameters")
+                left, right = st.columns(2, gap="medium")
+                with left:
+                    body_segment = st.selectbox(
+                        "Body Segment",
+                        ["Upper Limb (Lengan)"],
+                        key="motion_body_segment",
+                    )
+                    movement_type = st.selectbox(
+                        "Movement Type",
+                        ["Elbow Flexion – Extension"],
+                        key="motion_movement_type",
+                    )
+                    initial_angle = st.slider(
+                        "Initial Angle (°)", 0, 150, 0, key="motion_initial"
+                    )
+                with right:
+                    final_angle = st.slider(
+                        "Final Angle (°)", 0, 150, 120, key="motion_final"
+                    )
+                    angular_speed = st.slider(
+                        "Angular Speed (°/s)", 10, 180, 60, key="motion_speed"
+                    )
+                    duration = st.slider(
+                        "Duration (s)", 1.0, 10.0, 5.0, 0.5, key="motion_duration"
+                    )
+
+                length_col1, length_col2 = st.columns(2)
+                with length_col1:
+                    upper_len = st.slider(
+                        "Upper-arm length (m)", 0.20, 0.40, 0.30, 0.01,
+                        key="motion_upper_length",
+                    )
+                with length_col2:
+                    fore_len = st.slider(
+                        "Forearm length (m)", 0.18, 0.36, 0.26, 0.01,
+                        key="motion_fore_length",
+                    )
+
+                sample_interval = 0.01
+                total_samples = int(round(duration / sample_interval)) + 1
+                run_motion = st.button(
+                    "▶  Run Simulation",
+                    key="run_motion_configuration",
+                    use_container_width=True,
+                )
+                if run_motion:
+                    t_motion, angle_motion, velocity_motion = motion_curves(
+                        initial_angle, final_angle, duration, n=total_samples
+                    )
+                    st.session_state["motion_result"] = {
+                        "time": t_motion,
+                        "angle": angle_motion,
+                        "velocity": velocity_motion,
+                        "upper_len": upper_len,
+                        "fore_len": fore_len,
+                        "duration": duration,
+                        "initial_angle": initial_angle,
+                        "final_angle": final_angle,
+                        "angular_speed": angular_speed,
+                    }
+                    st.success("Motion configuration berhasil dijalankan.")
+
+        with summary_col:
+            with st.container(border=True):
+                st.subheader("Configuration Summary")
+                summary_items = [
+                    ("Body Segment", body_segment),
+                    ("Movement Type", movement_type),
+                    ("Angle Range", f"{initial_angle}° – {final_angle}°"),
+                    ("Angular Speed", f"{angular_speed} °/s"),
+                    ("Duration", f"{duration:.1f} s"),
+                    ("Total Samples", f"{total_samples:,}"),
+                ]
+                for label, value in summary_items:
+                    st.markdown(
+                        f"<div class='summary-label'>{label}</div>"
+                        f"<div class='summary-value'>{value}</div>",
+                        unsafe_allow_html=True,
+                    )
+                if "motion_result" in st.session_state:
+                    st.success("Simulation configured")
+                else:
+                    st.info("Atur parameter lalu tekan Run Simulation.")
+
+    with visual_tab:
+        saved = st.session_state.get("motion_result")
+        if saved is None:
+            st.info("Atur parameter pada tab Simulation Configuration, lalu jalankan simulasi.")
+            visual_angle = 120.0
+            visual_upper, visual_fore = 0.30, 0.26
+            visual_duration = 5.0
+            visual_t = np.linspace(0, visual_duration, 101)
+            visual_angles = np.linspace(0, visual_angle, 101)
+            visual_velocity = np.gradient(visual_angles, visual_t)
+        else:
+            visual_angle = float(saved["angle"][-1])
+            visual_upper, visual_fore = saved["upper_len"], saved["fore_len"]
+            visual_duration = saved["duration"]
+            visual_t = saved["time"]
+            visual_angles = saved["angle"]
+            visual_velocity = saved["velocity"]
+
+        view2d, view3d = st.tabs(["2D Simulation", "3D Simulation"])
+        with view2d:
+            figure_col, metrics_col = st.columns([1.45, 0.8], gap="large")
+            with figure_col:
+                with st.container(border=True):
+                    st.subheader("2D Motion Visualization")
+                    angle_index = st.slider(
+                        "Playback position",
+                        0,
+                        len(visual_t) - 1,
+                        len(visual_t) - 1,
+                        key="motion_2d_playback",
+                    )
+                    st.plotly_chart(
+                        style_plot(
+                            make_2d_arm_figure(
+                                float(visual_angles[angle_index]),
+                                visual_upper,
+                                visual_fore,
+                            ),
+                            430,
+                            False,
+                        ),
+                        use_container_width=True,
+                        config={"displayModeBar": False},
+                    )
+                    st.caption(
+                        f"t = {visual_t[angle_index]:.2f} s  |  "
+                        f"θ = {visual_angles[angle_index]:.1f}°"
+                    )
+            with metrics_col:
+                with st.container(border=True):
+                    st.subheader("Motion Information")
+                    st.metric("Joint Angle", f"{visual_angles[angle_index]:.1f}°")
+                    st.metric("Angular Velocity", f"{visual_velocity[angle_index]:.1f} °/s")
+                    st.metric("Duration", f"{visual_duration:.1f} s")
+                    st.metric(
+                        "Range of Motion",
+                        f"{abs(visual_angles[-1] - visual_angles[0]):.1f}°",
+                    )
+                with st.container(border=True):
+                    st.subheader("Angle Response")
+                    fig = go.Figure()
+                    fig.add_trace(
+                        go.Scatter(
+                            x=visual_t,
+                            y=visual_angles,
+                            name="Joint angle",
+                            line=dict(color="#35e4d0", width=3),
+                        )
+                    )
+                    fig.add_vline(
+                        x=float(visual_t[angle_index]),
+                        line_dash="dash",
+                        line_color="#ffad70",
+                    )
+                    fig.update_layout(xaxis_title="Time (s)", yaxis_title="Angle (°)")
+                    st.plotly_chart(
+                        style_plot(fig, 250),
+                        use_container_width=True,
+                        config={"displayModeBar": False},
+                    )
+
+        with view3d:
+            model_col, info_col = st.columns([1.45, 0.8], gap="large")
+            with model_col:
+                with st.container(border=True):
+                    st.subheader("3D Motion Visualization")
+                    angle_3d_index = st.slider(
+                        "3D Playback position",
+                        0,
+                        len(visual_t) - 1,
+                        len(visual_t) - 1,
+                        key="motion_3d_playback",
+                    )
+                    st.plotly_chart(
+                        style_plot(
+                            make_3d_arm_figure(
+                                float(visual_angles[angle_3d_index]),
+                                visual_upper,
+                                visual_fore,
+                            ),
+                            500,
+                            True,
+                        ),
+                        use_container_width=True,
+                        config={"displayModeBar": False},
+                    )
+            with info_col:
+                with st.container(border=True):
+                    st.subheader("3D Joint Coordinates")
+                    elbow, wrist = joint_positions_3d(
+                        float(visual_angles[angle_3d_index]),
+                        visual_upper,
+                        visual_fore,
+                    )
+                    st.write("**Elbow position**")
+                    st.code(
+                        f"x: {elbow[0]:.3f} m\n"
+                        f"y: {elbow[1]:.3f} m\n"
+                        f"z: {elbow[2]:.3f} m"
+                    )
+                    st.write("**Wrist position**")
+                    st.code(
+                        f"x: {wrist[0]:.3f} m\n"
+                        f"y: {wrist[1]:.3f} m\n"
+                        f"z: {wrist[2]:.3f} m"
+                    )
+                    st.metric(
+                        "Current angle",
+                        f"{visual_angles[angle_3d_index]:.1f}°",
+                    )
+
+
+# ============================================================
+# 3. MUSCULOSKELETAL MODELLING
+# ============================================================
 elif page == "Musculoskeletal":
-    section_title("Musculoskeletal Modelling", "Model gaya otot Hill-Type sederhana untuk mempelajari aktivasi, panjang, kecepatan, dan torsi.")
-    tab1, tab2, tab3, tab4 = st.tabs(["Model Otot", "Length–Force", "Velocity–Force", "Joint Torque"])
-    with tab1:
-        x, y, z = st.columns([0.9, 1.2, 1.0], gap="medium")
-        with x:
-            st.markdown("<div class='panel'>", unsafe_allow_html=True)
-            st.markdown("### Parameter otot")
-            activation = st.slider("Aktivasi otot (a)", 0.0, 1.0, 0.60, 0.05)
-            fmax = st.number_input("Gaya maksimum (N)", 100.0, 3000.0, 1500.0, 50.0)
-            norm_length = st.slider("Panjang otot relatif (l/l₀)", 0.5, 1.5, 1.0, 0.05)
-            norm_velocity = st.slider("Kecepatan kontraksi relatif (v/vmax)", -1.0, 1.0, 0.0, 0.05)
-            moment_arm = st.slider("Moment arm (m)", 0.01, 0.08, 0.04, 0.005)
-            st.markdown("</div>", unsafe_allow_html=True)
-        result = hill_muscle_result(activation, fmax, norm_length, norm_velocity, moment_arm)
-        with y:
-            st.markdown("<div class='panel'>", unsafe_allow_html=True)
-            st.markdown("### Hill-Type Muscle Model")
-            st.latex(r"F_{active}=aF_{max}f_l(l)f_v(v)")
-            st.latex(r"F_{total}=F_{active}+F_{passive}")
-            st.markdown("**Komponen model**")
-            st.markdown("""
-            <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin:18px 0;">
-              <div style="border:1px solid #5ce6d1;border-radius:9px;padding:12px;text-align:center;min-width:88px;">
-                <b>CE</b><br/><small>Contractile<br/>Element</small>
-              </div>
-              <div style="color:#5ce6d1;font-size:22px;">—</div>
-              <div style="border:1px solid #5ce6d1;border-radius:9px;padding:12px;text-align:center;min-width:88px;">
-                <b>SE</b><br/><small>Series Elastic<br/>Element</small>
-              </div>
-            </div>
-            <div style="border:1px solid #36536b;border-radius:9px;padding:10px;text-align:center;">
-              <b>PE · Parallel Elastic Element</b><br/><small>Komponen elastis paralel terhadap elemen kontraktil</small>
-            </div>
-            """, unsafe_allow_html=True)
-            st.caption("Skema konseptual Hill-type muscle model: elemen kontraktil (CE), elastis seri (SE), dan elastis paralel (PE).")
-            st.markdown("</div>", unsafe_allow_html=True)
-        with z:
-            st.markdown("<div class='panel'>", unsafe_allow_html=True)
-            st.markdown("### Hasil perhitungan")
-            st.metric("Gaya aktif", f"{result['active_force']:.1f} N")
-            st.metric("Gaya pasif", f"{result['passive_force']:.1f} N")
-            st.metric("Gaya total", f"{result['total_force']:.1f} N")
-            st.metric("Torsi", f"{result['torque']:.2f} N·m")
-            st.markdown("### Respons aktivasi")
-            tt, aa = activation_curve(activation)
-            fig = go.Figure(go.Scatter(x=tt, y=aa, line=dict(color="#45e4d2", width=3), name="Aktivasi"))
-            fig.update_layout(xaxis_title="Waktu (s)", yaxis_title="Aktivasi")
-            st.plotly_chart(plotly_dark(fig, 220), use_container_width=True, config={"displayModeBar": False})
-            st.markdown("</div>", unsafe_allow_html=True)
-    with tab2:
-        st.markdown("### Length–Force Relationship")
-        lengths, forces = force_length_curve()
-        fig = go.Figure(go.Scatter(x=lengths, y=forces, line=dict(color="#45e4d2", width=3), fill="tozeroy"))
-        fig.add_vline(x=1.0, line_dash="dash", line_color="#f6b95f")
-        fig.update_layout(xaxis_title="Panjang otot relatif (l/l₀)", yaxis_title="Gaya aktif relatif")
-        st.plotly_chart(plotly_dark(fig, 420), use_container_width=True)
-        st.info("Model ilustratif menggunakan kurva Gaussian yang mencapai puncak pada panjang optimal l/l₀ = 1.")
-    with tab3:
-        st.markdown("### Force–Velocity Relationship")
-        velocities, forces = force_velocity_curve()
-        fig = go.Figure(go.Scatter(x=velocities, y=forces, line=dict(color="#b58cff", width=3)))
-        fig.update_layout(xaxis_title="Kecepatan kontraksi relatif (v/vmax)", yaxis_title="Gaya aktif relatif")
-        st.plotly_chart(plotly_dark(fig, 420), use_container_width=True)
-        st.info("Kurva konsentris dan eksentris disederhanakan untuk demonstrasi hubungan gaya–kecepatan.")
-    with tab4:
-        st.markdown("### Joint Torque")
-        q = st.slider("Sudut siku (°)", 0, 150, 90)
-        f = st.slider("Gaya otot (N)", 0, 2000, 900, 25)
-        r = st.slider("Moment arm (m)", 0.01, 0.08, 0.04, 0.005)
-        torque = torque_curve(f, r)
-        st.metric("Torsi otot", f"{torque:.2f} N·m")
-        st.latex(r"\tau = F \times r")
-        st.caption(f"Sudut sendi saat ini: {q}°. Untuk model sederhana, moment arm dianggap konstan.")
+    section_title(
+        "Musculoskeletal Modelling",
+        "Pemodelan aktivasi otot, gaya otot, dan torsi sendi menggunakan Hill-Type Muscle Model.",
+    )
+    model_tab, length_tab, velocity_tab, torque_tab = st.tabs(
+        ["Model Otot", "Length–Force", "Velocity–Force", "Joint Torque"]
+    )
 
-# ---------- SIMULATION ----------
+    with model_tab:
+        parameter_col, model_col, result_col = st.columns(
+            [0.95, 1.15, 0.95], gap="medium"
+        )
+        with parameter_col:
+            with st.container(border=True):
+                st.subheader("Muscle Parameters")
+                muscle_name = st.selectbox(
+                    "Muscle",
+                    ["Biceps Brachii", "Triceps Brachii"],
+                    key="hill_muscle_name",
+                )
+                activation = st.slider(
+                    "Activation (a)", 0.0, 1.0, 0.60, 0.05,
+                    key="hill_activation",
+                )
+                fmax = st.number_input(
+                    "Max Force (Fmax) · N",
+                    min_value=100.0,
+                    max_value=3000.0,
+                    value=1500.0 if muscle_name == "Biceps Brachii" else 1200.0,
+                    step=50.0,
+                    key="hill_fmax",
+                )
+                norm_length = st.slider(
+                    "Muscle Length (l/l₀)",
+                    0.5, 1.5, 1.0, 0.05,
+                    key="hill_length",
+                )
+                norm_velocity = st.slider(
+                    "Contraction Velocity (v/vmax)",
+                    -1.0, 1.0, 0.0, 0.05,
+                    key="hill_velocity",
+                )
+                moment_arm = st.slider(
+                    "Moment Arm (m)",
+                    0.01, 0.08, 0.04, 0.005,
+                    key="hill_moment_arm",
+                )
+                calculate_muscle = st.button(
+                    "▦  Calculate",
+                    use_container_width=True,
+                    key="calculate_muscle",
+                )
+                if calculate_muscle:
+                    st.session_state["hill_calculation_done"] = True
+
+        muscle_result = hill_muscle_result(
+            activation, fmax, norm_length, norm_velocity, moment_arm
+        )
+
+        with model_col:
+            with st.container(border=True):
+                st.subheader("Hill-Type Muscle Model")
+                st.latex(r"F_{active}=aF_{max}f_l(l)f_v(v)")
+                st.latex(r"F_{total}=F_{active}+F_{passive}")
+                st.markdown(
+                    """
+                    <div class="hill-schematic">
+                      <div class="hill-element">CE<span>Contractile<br>Element</span></div>
+                      <div class="hill-connector">—</div>
+                      <div class="hill-element">SE<span>Series Elastic<br>Element</span></div>
+                    </div>
+                    <div style="text-align:center;color:#a9bfd1;font-size:.9rem;">
+                      PE · Parallel Elastic Element
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                st.markdown("---")
+                st.markdown("**Model components**")
+                st.markdown(
+                    "- **CE:** Contractile Element\n"
+                    "- **SE:** Series Elastic Element\n"
+                    "- **PE:** Parallel Elastic Element"
+                )
+                st.caption(
+                    "Model Hill-type edukasional untuk memperlihatkan hubungan aktivasi, "
+                    "panjang, kecepatan, dan gaya otot."
+                )
+
+        with result_col:
+            with st.container(border=True):
+                st.subheader("Calculation Results")
+                st.metric("Active Force", f"{muscle_result['active_force']:.1f} N")
+                st.metric("Total Force", f"{muscle_result['total_force']:.1f} N")
+                st.metric("Muscle Torque", f"{muscle_result['torque']:.2f} N·m")
+                st.metric("Activation", f"{activation:.2f}")
+                if st.session_state.get("hill_calculation_done", False):
+                    st.success("Muscle calculation updated.")
+            with st.container(border=True):
+                st.subheader("Muscle Activation")
+                time_activation, activation_values = activation_curve(
+                    activation, duration=5.0
+                )
+                fig = go.Figure(
+                    go.Scatter(
+                        x=time_activation,
+                        y=activation_values,
+                        line=dict(color="#35e4d0", width=3),
+                        name="Activation",
+                    )
+                )
+                fig.update_layout(
+                    xaxis_title="Time (s)",
+                    yaxis_title="Activation",
+                    yaxis=dict(range=[0, 1]),
+                )
+                st.plotly_chart(
+                    style_plot(fig, 245, False),
+                    use_container_width=True,
+                    config={"displayModeBar": False},
+                )
+
+    with length_tab:
+        with st.container(border=True):
+            st.subheader("Length–Force Relationship")
+            lengths, length_forces = force_length_curve()
+            fig = go.Figure()
+            fig.add_trace(
+                go.Scatter(
+                    x=lengths,
+                    y=length_forces,
+                    mode="lines",
+                    line=dict(color="#35e4d0", width=4),
+                    fill="tozeroy",
+                    fillcolor="rgba(53,228,208,.10)",
+                    name="Active force",
+                )
+            )
+            fig.add_vline(
+                x=1.0, line_dash="dash", line_color="#ffad70",
+                annotation_text="Optimal length",
+            )
+            fig.update_layout(
+                xaxis_title="Normalized Muscle Length (l/l₀)",
+                yaxis_title="Normalized Active Force",
+            )
+            st.plotly_chart(
+                style_plot(fig, 440, False),
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+            st.info(
+                "Gaya aktif mencapai nilai maksimum pada panjang otot optimal "
+                "(l/l₀ = 1.0) pada model ilustratif ini."
+            )
+
+    with velocity_tab:
+        with st.container(border=True):
+            st.subheader("Force–Velocity Relationship")
+            velocities, velocity_forces = force_velocity_curve()
+            fig = go.Figure()
+            fig.add_trace(
+                go.Scatter(
+                    x=velocities,
+                    y=velocity_forces,
+                    line=dict(color="#a78bfa", width=4),
+                    name="Force–velocity",
+                )
+            )
+            fig.add_vline(x=0, line_dash="dash", line_color="#ffad70")
+            fig.update_layout(
+                xaxis_title="Normalized Contraction Velocity (v/vmax)",
+                yaxis_title="Normalized Active Force",
+            )
+            st.plotly_chart(
+                style_plot(fig, 440, False),
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+            st.info(
+                "Kecepatan positif merepresentasikan pemendekan otot (concentric), "
+                "sedangkan kecepatan negatif merepresentasikan pemanjangan otot (eccentric)."
+            )
+
+    with torque_tab:
+        torque_parameter, torque_result = st.columns([1, 1], gap="large")
+        with torque_parameter:
+            with st.container(border=True):
+                st.subheader("Joint Torque Parameters")
+                joint_angle = st.slider(
+                    "Joint Angle (°)", 0, 150, 90, key="joint_torque_angle"
+                )
+                muscle_force = st.slider(
+                    "Muscle Force (N)", 0, 2000, 900, 25,
+                    key="joint_torque_force",
+                )
+                torque_arm = st.slider(
+                    "Moment Arm (m)", 0.01, 0.08, 0.04, 0.005,
+                    key="joint_torque_arm",
+                )
+        with torque_result:
+            with st.container(border=True):
+                st.subheader("Joint Torque Result")
+                joint_torque = torque_curve(muscle_force, torque_arm)
+                st.metric("Calculated Torque", f"{joint_torque:.2f} N·m")
+                st.latex(r"\tau = F \times r")
+                st.write(f"Joint angle: **{joint_angle}°**")
+                st.write(f"Muscle force: **{muscle_force:.1f} N**")
+                st.write(f"Moment arm: **{torque_arm:.3f} m**")
+
+
+# ============================================================
+# 4. SIMULATION
+# ============================================================
 elif page == "Simulation":
-    section_title("Simulation & Analysis", "Integrasi model otot dan dinamika sendi siku untuk menghasilkan respons gerakan.")
-    p, v, r = st.columns([0.9, 1.15, 1.0], gap="medium")
-    with p:
-        st.markdown("<div class='panel'>", unsafe_allow_html=True)
-        st.markdown("### Skenario simulasi")
-        a_b = st.slider("Aktivasi biceps", 0.0, 1.0, 0.70, 0.05)
-        a_t = st.slider("Aktivasi triceps", 0.0, 1.0, 0.10, 0.05)
-        target = st.slider("Sudut target (°)", 0, 140, 110)
-        mass = st.slider("Massa beban tangan (kg)", 0.0, 5.0, 0.5, 0.1)
-        duration = st.slider("Durasi simulasi (s)", 1.0, 10.0, 5.0, 0.5)
-        run = st.button("▶ Jalankan Simulasi", use_container_width=True)
-        st.markdown("</div>", unsafe_allow_html=True)
-    if run or "simulation_data" not in st.session_state:
-        data = run_elbow_simulation(a_b, a_t, target, mass, duration)
-        st.session_state["simulation_data"] = data
-        st.session_state["simulation_inputs"] = dict(a_b=a_b, a_t=a_t, target=target, mass=mass, duration=duration)
-    data = st.session_state["simulation_data"]
-    with v:
-        st.markdown("<div class='panel'>", unsafe_allow_html=True)
-        st.markdown("### Visualisasi posisi akhir")
-        st.plotly_chart(plotly_dark(make_2d_arm_figure(float(data["angle"][-1]), 0.30, 0.26), 390), use_container_width=True, config={"displayModeBar": False})
-        st.markdown("</div>", unsafe_allow_html=True)
-    with r:
-        st.markdown("<div class='panel'>", unsafe_allow_html=True)
-        st.markdown("### Hasil simulasi")
-        st.metric("Sudut akhir", f"{data['angle'][-1]:.1f}°")
-        st.metric("Gaya biceps (akhir)", f"{data['biceps_force'][-1]:.1f} N")
-        st.metric("Torsi bersih (akhir)", f"{data['net_torque'][-1]:.2f} N·m")
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(x=data["time"], y=data["angle"], name="Sudut (°)", line=dict(color="#45e4d2", width=3)))
-        fig.add_trace(go.Scatter(x=data["time"], y=data["net_torque"], name="Torsi bersih (N·m)", yaxis="y2", line=dict(color="#b58cff", width=2)))
-        fig.update_layout(xaxis_title="Waktu (s)", yaxis=dict(title="Sudut (°)"), yaxis2=dict(title="Torsi (N·m)", overlaying="y", side="right"))
-        st.plotly_chart(plotly_dark(fig, 270), use_container_width=True, config={"displayModeBar": False})
-        st.markdown("</div>", unsafe_allow_html=True)
-    st.caption("Model dinamika satu sendi dengan parameter lumped sederhana. Hasil merupakan simulasi edukasional, bukan prediksi klinis.")
+    section_title(
+        "Simulation",
+        "Visualisasi model anggota tubuh dan simulasi aktivasi otot selama gerakan siku.",
+    )
+    setup_col, model_col, playback_col = st.columns(
+        [0.88, 1.35, 0.88], gap="medium"
+    )
 
-# ---------- RESULTS ----------
+    with setup_col:
+        with st.container(border=True):
+            st.subheader("Simulation Configuration")
+            subject = st.selectbox(
+                "Subject", ["Subject 1", "Subject 2", "Subject 3"],
+                key="simulation_subject",
+            )
+            target_muscle = st.selectbox(
+                "Target Muscle",
+                ["Biceps Brachii", "Triceps Brachii"],
+                key="simulation_target_muscle",
+            )
+            stimulation_type = st.selectbox(
+                "Activation Profile",
+                ["Step Response", "Ramp Response"],
+                key="simulation_profile",
+            )
+            biceps_activation = st.slider(
+                "Biceps Activation", 0.0, 1.0, 0.70, 0.05,
+                key="simulation_biceps",
+            )
+            triceps_activation = st.slider(
+                "Triceps Activation", 0.0, 1.0, 0.10, 0.05,
+                key="simulation_triceps",
+            )
+            target_angle = st.slider(
+                "Target Joint Angle (°)", 0, 140, 110,
+                key="simulation_target_angle",
+            )
+            load = st.slider(
+                "External Load (kg)", 0.0, 5.0, 0.5, 0.1,
+                key="simulation_load",
+            )
+            simulation_duration = st.slider(
+                "Simulation Duration (s)", 1.0, 10.0, 5.0, 0.5,
+                key="simulation_duration",
+            )
+            run_simulation = st.button(
+                "▶  Run Simulation",
+                key="run_full_simulation",
+                use_container_width=True,
+            )
+
+    if run_simulation or "simulation_data" not in st.session_state:
+        simulation_data = run_elbow_simulation(
+            biceps_activation,
+            triceps_activation,
+            target_angle,
+            load,
+            simulation_duration,
+        )
+        st.session_state["simulation_data"] = simulation_data
+        st.session_state["simulation_inputs"] = {
+            "subject": subject,
+            "target_muscle": target_muscle,
+            "stimulation_type": stimulation_type,
+            "a_b": biceps_activation,
+            "a_t": triceps_activation,
+            "target": target_angle,
+            "mass": load,
+            "duration": simulation_duration,
+        }
+
+    data = st.session_state["simulation_data"]
+    saved_inputs = st.session_state.get("simulation_inputs", {})
+    with model_col:
+        with st.container(border=True):
+            st.subheader("3D Musculoskeletal Visualization")
+            max_index = len(data["time"]) - 1
+            playback_index = st.slider(
+                "Simulation Playback",
+                0,
+                max_index,
+                max_index,
+                key="simulation_playback_index",
+            )
+            current_angle = float(data["angle"][playback_index])
+            model_figure = make_3d_arm_figure(current_angle, 0.30, 0.26)
+            # The first two traces represent the upper-arm and forearm segments.
+            if len(model_figure.data) >= 2:
+                model_figure.data[0].visible = show_upper_arm
+                model_figure.data[1].visible = show_forearm
+            st.plotly_chart(
+                style_plot(model_figure, 500, True),
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+            st.caption(
+                f"Time: {data['time'][playback_index]:.2f} s  |  "
+                f"Elbow angle: {current_angle:.1f}°"
+            )
+
+    with playback_col:
+        with st.container(border=True):
+            st.subheader("Display Options")
+            st.markdown(
+                "<div class='small-note'>Model representation</div>",
+                unsafe_allow_html=True,
+            )
+            show_upper_arm = st.checkbox(
+                "Upper arm segment", value=True, key="show_upper_arm"
+            )
+            show_forearm = st.checkbox(
+                "Forearm segment", value=True, key="show_forearm"
+            )
+            st.markdown("---")
+            st.subheader("Muscle Activation")
+            active_value = (
+                saved_inputs.get("a_b", biceps_activation)
+                if saved_inputs.get("target_muscle", target_muscle) == "Biceps Brachii"
+                else saved_inputs.get("a_t", triceps_activation)
+            )
+            st.metric("Activation level", f"{active_value:.2f}")
+            st.progress(float(np.clip(active_value, 0, 1)))
+            st.markdown("---")
+            st.subheader("Playback Information")
+            st.metric("Time", f"{data['time'][playback_index]:.2f} s")
+            st.metric("Joint Angle", f"{current_angle:.1f}°")
+            st.metric("Angular Velocity", f"{data['angular_velocity'][playback_index]:.1f} °/s")
+            st.caption(
+                f"Subject: {saved_inputs.get('subject', subject)}"
+            )
+
+    # Secondary time-response panel
+    with st.container(border=True):
+        st.subheader("Simulation Response")
+        response_fig = go.Figure()
+        response_fig.add_trace(
+            go.Scatter(
+                x=data["time"],
+                y=data["angle"],
+                name="Joint angle",
+                line=dict(color="#35e4d0", width=3),
+            )
+        )
+        response_fig.add_trace(
+            go.Scatter(
+                x=data["time"],
+                y=data["angular_velocity"],
+                name="Angular velocity",
+                yaxis="y2",
+                line=dict(color="#ffad70", width=2),
+            )
+        )
+        response_fig.add_vline(
+            x=float(data["time"][playback_index]),
+            line_dash="dash",
+            line_color="#f7d774",
+        )
+        response_fig.update_layout(
+            xaxis_title="Time (s)",
+            yaxis=dict(title="Joint angle (°)"),
+            yaxis2=dict(
+                title="Angular velocity (°/s)",
+                overlaying="y",
+                side="right",
+            ),
+        )
+        st.plotly_chart(
+            style_plot(response_fig, 330),
+            use_container_width=True,
+            config={"displayModeBar": False},
+        )
+    st.caption(
+        "Model dinamika satu derajat kebebasan pada sendi siku. "
+        "Hasil bersifat edukasional dan bukan prediksi klinis."
+    )
+
+
+# ============================================================
+# 5. RESULTS & EVALUATION
+# ============================================================
 elif page == "Results":
-    section_title("Results & Evaluation", "Ringkasan simulasi, perbandingan skenario aktivasi, dan evaluasi respons.")
+    section_title(
+        "Simulation Results",
+        "Ringkasan hasil, respons input-output, dan evaluasi performa simulasi.",
+    )
+
     if "simulation_data" not in st.session_state:
-        st.info("Jalankan simulasi terlebih dahulu pada halaman **Simulation** untuk mengisi hasil aktual.")
+        st.info(
+            "Belum ada hasil simulasi. Buka halaman **Simulation** dan tekan "
+            "**Run Simulation** terlebih dahulu."
+        )
     else:
         data = st.session_state["simulation_data"]
+        inputs = st.session_state.get("simulation_inputs", {})
         metrics = evaluate_simulation(data)
-        t1, t2, t3 = st.tabs(["Ringkasan Hasil", "Perbandingan Skenario", "Evaluasi Model"])
-        with t1:
-            c1, c2, c3, c4 = st.columns(4)
-            c1.metric("Sudut akhir", f"{metrics['final_angle']:.1f}°")
-            c2.metric("Rise time", f"{metrics['rise_time']:.2f} s" if np.isfinite(metrics["rise_time"]) else "N/A")
-            c3.metric("Overshoot", f"{metrics['overshoot']:.1f}%")
-            c4.metric("Steady-state error", f"{metrics['steady_state_error']:.1f}°")
-            left, right = st.columns([1, 1.5])
+
+        st.markdown(
+            f"<div class='small-note'>"
+            f"{inputs.get('subject', 'Subject 1')}  |  "
+            f"{inputs.get('target_muscle', 'Biceps Brachii')}  |  "
+            f"{inputs.get('stimulation_type', 'Step Response')}  |  "
+            f"Duration: {inputs.get('duration', data['time'][-1]):.1f} s"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        st.write("")
+
+        k1, k2, k3 = st.columns(3, gap="medium")
+        k1.metric("MAX JOINT ANGLE", f"{metrics['peak_angle']:.1f}°")
+        k2.metric(
+            "MAX MUSCLE ACTIVATION",
+            f"{max(inputs.get('a_b', 0), inputs.get('a_t', 0)):.2f}",
+        )
+        k3.metric("SIMULATION DURATION", f"{data['time'][-1]:.2f} s")
+
+        summary_tab, comparison_tab, evaluation_tab = st.tabs(
+            ["Results Overview", "Scenario Comparison", "Model Evaluation"]
+        )
+
+        with summary_tab:
+            left, right = st.columns([1.0, 1.5], gap="large")
             with left:
-                st.markdown("<div class='panel'>", unsafe_allow_html=True)
-                st.markdown("### Ringkasan simulasi")
-                st.write(f"Sudut akhir: **{metrics['final_angle']:.2f}°**")
-                st.write(f"Sudut target: **{metrics['target_angle']:.2f}°**")
-                st.write(f"Gaya biceps maksimum: **{np.max(data['biceps_force']):.1f} N**")
-                st.write(f"Gaya triceps maksimum: **{np.max(data['triceps_force']):.1f} N**")
-                st.write(f"Torsi bersih maksimum: **{np.max(np.abs(data['net_torque'])):.2f} N·m**")
-                st.markdown("</div>", unsafe_allow_html=True)
+                with st.container(border=True):
+                    st.subheader("Simulation Summary")
+                    st.metric("Final Joint Angle", f"{metrics['final_angle']:.2f}°")
+                    st.metric("Target Joint Angle", f"{metrics['target_angle']:.2f}°")
+                    st.metric("Maximum Biceps Force", f"{np.max(data['biceps_force']):.1f} N")
+                    st.metric("Maximum Triceps Force", f"{np.max(data['triceps_force']):.1f} N")
+                    st.metric("Maximum Net Torque", f"{np.max(np.abs(data['net_torque'])):.2f} N·m")
+
             with right:
-                fig = go.Figure(go.Scatter(x=data["time"], y=data["angle"], line=dict(color="#45e4d2", width=3), name="Sudut aktual"))
-                fig.add_hline(y=metrics["target_angle"], line_dash="dash", line_color="#f6b95f", annotation_text="Target")
-                fig.update_layout(xaxis_title="Waktu (s)", yaxis_title="Sudut (°)")
-                st.plotly_chart(plotly_dark(fig, 340), use_container_width=True)
-        with t2:
-            base = st.session_state.get("simulation_inputs", dict(a_b=0.7, a_t=0.1, target=110, mass=0.5, duration=5.0))
-            scenarios = compare_scenarios(base["a_t"], base["target"], base["mass"], base["duration"])
+                with st.container(border=True):
+                    st.subheader("Input–Output Response")
+                    duration = float(data["time"][-1])
+                    input_signal = np.where(
+                        (data["time"] >= 0.5) & (data["time"] <= max(0.5, duration - 0.5)),
+                        1.0,
+                        0.0,
+                    )
+                    fig = go.Figure()
+                    fig.add_trace(
+                        go.Scatter(
+                            x=data["time"],
+                            y=input_signal,
+                            name="Input u(k)",
+                            line=dict(color="#38bdf8", width=2.5, shape="hv"),
+                        )
+                    )
+                    fig.add_trace(
+                        go.Scatter(
+                            x=data["time"],
+                            y=data["angle"],
+                            name="Output θ(k)",
+                            yaxis="y2",
+                            line=dict(color="#ffb347", width=3),
+                        )
+                    )
+                    fig.update_layout(
+                        xaxis_title="Time (s)",
+                        yaxis=dict(title="Normalized input", range=[-0.05, 1.15]),
+                        yaxis2=dict(
+                            title="Joint angle (°)",
+                            overlaying="y",
+                            side="right",
+                        ),
+                    )
+                    st.plotly_chart(
+                        style_plot(fig, 360),
+                        use_container_width=True,
+                        config={"displayModeBar": False},
+                    )
+
+                with st.container(border=True):
+                    st.subheader("Muscle Activation")
+                    base_activation = float(inputs.get("a_b", 0.7))
+                    activation_time, activation_values = activation_curve(
+                        base_activation,
+                        duration=float(data["time"][-1]),
+                        n=len(data["time"]),
+                    )
+                    fig = go.Figure(
+                        go.Scatter(
+                            x=activation_time,
+                            y=activation_values,
+                            name="Biceps activation",
+                            line=dict(color="#24d77a", width=3),
+                            fill="tozeroy",
+                            fillcolor="rgba(36,215,122,.08)",
+                        )
+                    )
+                    fig.update_layout(
+                        xaxis_title="Time (s)",
+                        yaxis_title="Activation (a)",
+                        yaxis=dict(range=[0, 1]),
+                    )
+                    st.plotly_chart(
+                        style_plot(fig, 300, False),
+                        use_container_width=True,
+                        config={"displayModeBar": False},
+                    )
+
+        with comparison_tab:
+            st.subheader("Activation Scenario Comparison")
+            scenario_inputs = inputs or {
+                "a_t": 0.1,
+                "target": 110,
+                "mass": 0.5,
+                "duration": 5.0,
+            }
+            scenarios = compare_scenarios(
+                scenario_inputs.get("a_t", 0.1),
+                scenario_inputs.get("target", 110),
+                scenario_inputs.get("mass", 0.5),
+                scenario_inputs.get("duration", 5.0),
+            )
             fig = go.Figure()
             for label, scenario in scenarios.items():
-                fig.add_trace(go.Scatter(x=scenario["time"], y=scenario["angle"], name=label, line=dict(width=3)))
-            fig.update_layout(xaxis_title="Waktu (s)", yaxis_title="Sudut siku (°)")
-            st.plotly_chart(plotly_dark(fig, 420), use_container_width=True)
-            st.caption("Perbandingan menggunakan tiga tingkat aktivasi biceps dengan parameter lain dibuat tetap.")
-        with t3:
-            st.markdown("### Evaluasi model")
-            st.write("Metrik dihitung dari respons sudut sendi hasil simulasi terhadap target yang ditentukan.")
-            st.write(f"- **Rise time:** {metrics['rise_time']:.2f} s" if np.isfinite(metrics["rise_time"]) else "- **Rise time:** belum mencapai 90% target.")
-            st.write(f"- **Overshoot:** {metrics['overshoot']:.2f}%")
-            st.write(f"- **Steady-state error:** {metrics['steady_state_error']:.2f}°")
-            st.write(f"- **Peak angle:** {metrics['peak_angle']:.2f}°")
-            st.warning("Evaluasi ini berlaku untuk model matematis sederhana yang digunakan. Validasi eksperimental diperlukan sebelum interpretasi fisiologis atau klinis.")
+                fig.add_trace(
+                    go.Scatter(
+                        x=scenario["time"],
+                        y=scenario["angle"],
+                        name=label,
+                        line=dict(width=3),
+                    )
+                )
+            fig.update_layout(
+                xaxis_title="Time (s)",
+                yaxis_title="Elbow angle (°)",
+            )
+            st.plotly_chart(
+                style_plot(fig, 440),
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+            st.caption(
+                "Perbandingan menggunakan tiga tingkat aktivasi agonis, "
+                "sementara parameter lain dipertahankan."
+            )
+
+        with evaluation_tab:
+            st.subheader("Model Evaluation")
+            e1, e2, e3, e4 = st.columns(4, gap="medium")
+            e1.metric(
+                "Rise Time",
+                f"{metrics['rise_time']:.2f} s"
+                if np.isfinite(metrics["rise_time"])
+                else "N/A",
+            )
+            e2.metric("Overshoot", f"{metrics['overshoot']:.2f}%")
+            e3.metric(
+                "Steady-State Error",
+                f"{metrics['steady_state_error']:.2f}°",
+            )
+            e4.metric("Peak Angle", f"{metrics['peak_angle']:.2f}°")
+            with st.container(border=True):
+                st.markdown("**Evaluation Notes**")
+                if np.isfinite(metrics["rise_time"]):
+                    st.write(
+                        f"- Respons mencapai 90% sudut target pada "
+                        f"{metrics['rise_time']:.2f} detik."
+                    )
+                else:
+                    st.write("- Respons belum mencapai 90% sudut target.")
+                st.write(f"- Overshoot tercatat sebesar {metrics['overshoot']:.2f}%.")
+                st.write(
+                    f"- Selisih sudut akhir terhadap target adalah "
+                    f"{metrics['steady_state_error']:.2f}°."
+                )
+                st.warning(
+                    "Evaluasi ini mengikuti model matematis sederhana yang digunakan. "
+                    "Validasi eksperimental dibutuhkan sebelum interpretasi fisiologis "
+                    "atau klinis."
+                )
