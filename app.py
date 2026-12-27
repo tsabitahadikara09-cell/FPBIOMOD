@@ -593,9 +593,26 @@ page = sidebar_navigation()
 # 1. HOME / DASHBOARD
 # ============================================================
 if page == "Home":
-    anatomy_path = Path(__file__).parent / "assets" / "anatomy_skeleton.png"
-    with open(anatomy_path, "rb") as anatomy_file:
-        anatomy_b64 = base64.b64encode(anatomy_file.read()).decode("ascii")
+    # Resolve the anatomy illustration from the project folders.
+    # The uploaded project stores it at anatomy_file/anatomy_path/rb.png.
+    project_dir = Path(__file__).resolve().parent
+    anatomy_candidates = [
+        project_dir / "anatomy_file" / "anatomy_path" / "rb.png",
+        project_dir / "assets" / "anatomy_skeleton.png",
+        project_dir / "anatomy_skeleton.png",
+        project_dir / "anatomy_file" / "rb.png",
+    ]
+    anatomy_path = next((candidate for candidate in anatomy_candidates if candidate.is_file()), None)
+
+    if anatomy_path is not None:
+        with anatomy_path.open("rb") as anatomy_file:
+            anatomy_b64 = base64.b64encode(anatomy_file.read()).decode("ascii")
+    else:
+        anatomy_b64 = ""
+        st.warning(
+            "Ilustrasi anatomi tidak ditemukan. Pastikan file "
+            "`anatomy_file/anatomy_path/rb.png` ikut diunggah ke GitHub."
+        )
 
     with st.container(border=True):
         st.markdown("<div class='home-hero-anchor'></div>", unsafe_allow_html=True)
