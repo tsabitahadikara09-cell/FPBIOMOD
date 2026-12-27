@@ -1221,6 +1221,12 @@ elif page == "Simulation":
                 key="simulation_playback_index",
             )
             current_angle = float(data["angle"][playback_index])
+
+            # Read the latest widget state before applying visibility to the 3D traces.
+            # The checkboxes are rendered in the Display Options column below.
+            show_upper_arm = st.session_state.get("show_upper_arm", True)
+            show_forearm = st.session_state.get("show_forearm", True)
+
             model_figure = make_3d_arm_figure(current_angle, 0.30, 0.26)
             # The first two traces represent the upper-arm and forearm segments.
             if len(model_figure.data) >= 2:
