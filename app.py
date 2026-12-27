@@ -104,92 +104,134 @@ st.markdown(
         color: var(--text);
     }
     .brand-symbol {
-        color: var(--teal);
-        font-family: 'Material Symbols Rounded';
-        font-size: 2.35rem;
-        line-height: 1;
-        font-weight: 500;
-        font-feature-settings: 'liga';
-        text-shadow: 0 0 18px rgba(53,228,208,.4);
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        display: block;
+        font-size: 0;
+        line-height: 0;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%2335e4d0' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='29' cy='7' r='4'/%3E%3Cpath d='M24 15l-7 8 8 5 6-7 7 3M17 23l-8 1-4 8M25 28l-5 9-9 5M31 24l7 8 5 1M20 37l-2 7M9 32l-5 2'/%3E%3C/svg%3E");
+        filter: drop-shadow(0 0 8px rgba(53,228,208,.35));
     }
     .brand-name {
         font-size: 1.18rem;
         font-weight: 800;
         line-height: 1.12;
     }
-    /* Navigation panel: one inset container with five full-width menu cards. */
+
+    /* Exact card-style sidebar navigation. Icons are self-contained SVGs,
+       so no icon font or network request is required. */
     [data-testid="stSidebar"] [data-testid="stRadio"] > label {
-        display: none;
+        display: none !important;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] {
-        background: linear-gradient(180deg, #0b1a2b 0%, #0a1929 100%);
+        width: 100%;
+        box-sizing: border-box;
+        background: #0b1a2b;
         border: 1px solid #172d43;
-        border-radius: 15px;
+        border-radius: 16px;
         padding: 10px;
-        margin-top: 2px;
-        margin-bottom: 14px;
+        margin: 2px 0 14px 0;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
         display: flex;
         flex-direction: column;
+        align-items: stretch;
         gap: 8px;
-    }
-    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
-        box-sizing: border-box;
         width: 100%;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] {
+        box-sizing: border-box;
+        width: 100% !important;
+        min-width: 0;
         min-height: 58px;
-        display: flex;
-        align-items: center;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 0 !important;
         border: 1px solid #2a4058;
         border-radius: 14px;
-        padding: 12px 15px;
-        margin: 0;
+        padding: 12px 15px !important;
+        margin: 0 !important;
         background: #14243a;
         transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+        overflow: hidden;
     }
-    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:hover {
         background: #192e48;
         border-color: #42617e;
     }
-    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
         background: #1b4669;
         border-color: #65adff;
         box-shadow: 0 0 0 1px rgba(101, 173, 255, .12), 0 4px 14px rgba(0, 0, 0, .12);
     }
-    /* Hide Streamlit's radio dots; the outline icon is the navigation marker. */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label > div:first-child {
+    /* Remove Streamlit's native radio circle and its reserved layout space. */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child {
         display: none !important;
+        width: 0 !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label p {
-        display: flex;
-        align-items: center;
-        gap: 13px;
-        margin: 0;
-        font-size: 1.02rem;
-        line-height: 1.25;
-        font-weight: 650;
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] > div:last-child {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 auto;
+        overflow: visible;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 13px !important;
+        width: 100%;
+        white-space: nowrap !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 1.02rem !important;
+        line-height: 1.25 !important;
+        font-weight: 650 !important;
         color: #edf5ff !important;
     }
-    /* Outline navigation icons; no emoji or decorative text glyphs. */
-    [data-testid="stSidebar"] [data-testid="stRadio"] label p::before {
-        font-family: 'Material Symbols Rounded';
-        font-size: 1.35rem;
-        line-height: 1;
-        font-weight: 400;
-        font-feature-settings: 'liga';
-        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-        color: #b9d4e8;
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p::before {
+        content: '' !important;
+        display: inline-block !important;
+        flex: 0 0 20px;
         width: 20px;
-        min-width: 20px;
-        text-align: center;
+        height: 20px;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        opacity: .96;
     }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(1) p::before { content: 'home'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(2) p::before { content: 'monitoring'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(3) p::before { content: 'bone'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(4) p::before { content: 'play_circle'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:nth-of-type(5) p::before { content: 'query_stats'; }
-    [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p::before {
-        color: #d9efff;
+    /* Home: house */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(1) p::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z'/%3E%3C/svg%3E");
+    }
+    /* Motion System: movement/graph panel */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(2) p::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='m6 15 4-4 3 3 5-6'/%3E%3C/svg%3E");
+    }
+    /* Musculoskeletal: bone */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(3) p::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 7.5 16.5 16.5M6 4a3 3 0 0 1 4.2 0l.8.8 2-2a3 3 0 1 1 4.2 4.2l-2 2 .8.8a3 3 0 1 1-4.2 4.2l-.8-.8-2 2A3 3 0 1 1 6.8 11l2-2L8 8.2A3 3 0 0 1 6 4Z'/%3E%3C/svg%3E");
+    }
+    /* Simulation: play button */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(4) p::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23c8e5f7' stroke='%23c8e5f7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m10 8 6 4-6 4z' fill='%230d2237' stroke='none'/%3E%3C/svg%3E");
+    }
+    /* Results: rising chart */
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:nth-of-type(5) p::before {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8e5f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18M6 15l5-5 4 3 6-8'/%3E%3Cpath d='M17 5h4v4'/%3E%3C/svg%3E");
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p::before {
+        filter: brightness(1.12);
     }
 
     /* Inputs */
