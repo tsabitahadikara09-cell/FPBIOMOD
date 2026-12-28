@@ -1,10 +1,129 @@
 """FES-driven FCR wrist palmar-flexion simulation (1-DOF reduced model)."""
 import numpy as np
+from scipy.integrate import solve_ivp
+from modules.musculoskeletal import hill_muscle_result
 from modules.subject_parameters import get_subject_parameters
 from modules.recruitment import recruitment_curve
 from modules.activation_dynamics import activation_step
 from modules.muscle_model import fcr_force
 from modules.motion_equation import wrist_acceleration, wrist_passive_torque
+
+
+def run_elbow_simulation(
+    biceps_activation,
+    triceps_activation,
+    target_angle_deg,
+    load_kg,
+    duration,
+    n=300
+):
+    """Simulasi gerakan elbow berbasis aktivasi otot."""
+
+    t_eval = np.linspace(0.0, duration, n)
+
+    inertia = 0.14 + 0.025 * load_kg
+    r_biceps = 0.040
+    r_triceps = 0.025
+
+    fmax_biceps = 150.0
+    fmax_triceps = 120.0
+
+    target = np.deg2rad(np.clip(target_angle_deg, 0, 150))
+    gravity_torque = 0.04 * load_kg
+
+    damping = 0.85
+    stiffness = 0.12
+    kp = 3.0
+    kd = 1.8
+
+    biceps_capacity = (
+        hill_muscle_result(
+            biceps_activation,
+            fmax_biceps,
+            1.0,
+            0.0,
+            r_biceps
+        )["active_force"] * r_biceps
+    )
+
+    triceps_capacity = (
+        hill_muscle_result(
+            triceps_activation,
+            fmax_triceps,
+            1.0,
+            0.0,
+            r_triceps
+        )["active_force"] * r_triceps
+    )
+
+    def rhs(t, y):
+        q, qd = y
+
+        commanded_torque = kp * (target - q) - kd * qd
+
+        muscle_torque = np.clip(
+            commanded_torque,
+            -triceps_capacity,
+            biceps_capacity
+        )
+
+        passive_torque = -stiffness * q
+        gravity = gravity_torque * np.cos(q)
+
+        qdd = (
+            muscle_torque
+            + passive_torque
+            - damping * qd
+            - gravity
+        ) / inertia
+
+        return [qd, qdd]
+
+    sol = solve_ivp(
+        rhs,
+        (0, duration),
+        [0.0, 0.0],
+        t_eval=t_eval,
+        rtol=1e-7,
+        atol=1e-9
+    )
+
+    angle = np.clip(np.rad2deg(sol.y[0]), 0.0, 150.0)
+    velocity = np.rad2deg(sol.y[1])
+
+    q = np.deg2rad(angle)
+    qd = np.deg2rad(velocity)
+
+    command = kp * (target - q) - kd * qd
+
+    muscle_torque = np.clip(
+        command,
+        -triceps_capacity,
+        biceps_capacity
+    )
+
+    biceps_torque = np.maximum(muscle_torque, 0.0)
+    triceps_torque = np.maximum(-muscle_torque, 0.0)
+
+    biceps_force = biceps_torque / r_biceps
+    triceps_force = triceps_torque / r_triceps
+
+    net_torque = (
+        muscle_torque
+        - stiffness * q
+        - damping * qd
+        - gravity_torque * np.cos(q)
+    )
+
+    return {
+        "time": t_eval,
+        "angle": angle,
+        "angular_velocity": velocity,
+        "biceps_force": biceps_force,
+        "triceps_force": triceps_force,
+        "net_torque": net_torque,
+        "target_angle": float(target_angle_deg)
+    }
 
 def stimulation_profile(kind='Step Response', duration=30.0, dt=0.001, amplitude=1.0, start_time=None, end_time=None):
     t=np.arange(0.0,float(duration)+dt/2,dt); u=np.zeros_like(t)
