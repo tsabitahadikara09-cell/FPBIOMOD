@@ -18,6 +18,10 @@ from modules.musculoskeletal import (
 )
 from modules.simulation import run_elbow_simulation
 from modules.evaluation import evaluate_simulation, compare_scenarios
+from modules.subject_parameters import get_subject_parameters, SUBJECT_LABELS
+from modules.recruitment import recruitment_curve
+from modules.simulation import run_fes_simulation
+from modules.validation import load_reference_csv, compare_with_reference
 from modules.model_3d import build_wrist_figure
 
 
@@ -556,8 +560,11 @@ def sidebar_navigation():
             ("Motion System", "nav_motion"),
             ("Musculoskeletal", "nav_musculoskeletal"),
             ("Simulation", "nav_simulation"),
+            ("FES Configuration", "nav_fes_config"),
+            ("FES Simulation", "nav_fes_simulation"),
             ("3D Model", "nav_model_3d"),
             ("Results", "nav_results"),
+            ("Validation", "nav_validation"),
         ]
         current = st.session_state.get("navigation", "Home")
         valid_pages = [item[0] for item in pages]
@@ -1155,12 +1162,94 @@ elif page == "Musculoskeletal":
 
 
 # ============================================================
+# FES MODEL CONFIGURATION
+# ============================================================
+elif page == "FES Configuration":
+    section_title("FES Model Configuration", "Subject-specific recruitment and activation parameters for FCR stimulation.")
+    left, right = st.columns([0.9, 1.35], gap="large")
+    with left:
+        with st.container(border=True):
+            st.subheader("Subject Model")
+            subject_id = st.selectbox("Subject", list(SUBJECT_LABELS), format_func=lambda x: SUBJECT_LABELS[x], index=0, key="fes_config_subject")
+            p = get_subject_parameters(subject_id)
+            st.markdown("**FCR Recruitment Parameters**")
+            st.metric("u_c", f"{p['uc']:.3f}")
+            st.metric("u_h", f"{p['uh']:.3f}")
+            st.metric("x_c", f"{p['xc']:.3f}")
+            st.metric("y_c", f"{p['yc']:.3f}")
+            st.markdown("---")
+            st.markdown("**Activation Dynamics**")
+            st.write(f"Delay: **{p['dead_time_s']*1000:.0f} ms**")
+            st.write(f"Tᵣ: **{p['Tr']*1000:.0f} ms** · Tբ: **{p['Tf']*1000:.0f} ms**")
+            st.markdown("**Stimulation defaults**")
+            st.write(f"Frequency: **{p['frequency_hz']:.0f} Hz** · Pulse width: **{p['pulse_width_ms']:.1f} ms**")
+    with right:
+        with st.container(border=True):
+            st.subheader("Recruitment Characteristic")
+            stim_range = np.linspace(0, 1, 201)
+            recruit = recruitment_curve(stim_range, subject_id)
+            rf = go.Figure(go.Scatter(x=stim_range, y=recruit, mode="lines", name="FCR recruitment", line=dict(color="#35e4d0", width=3)))
+            rf.update_layout(xaxis_title="Normalized stimulation intensity, u", yaxis_title="Recruited muscle fibers, s(u)", yaxis=dict(range=[0, 1]))
+            st.plotly_chart(style_plot(rf, 360, False), use_container_width=True, config={"displayModeBar": False})
+            st.latex(r"s(u)=u_c\tanh(u_h(u-x_c))+y_c")
+            st.caption("Parameter values are taken from SubjectParam.m; recruitment equation follows RecruitmentCurve.m.")
+
+# ============================================================
+# FES SIMULATION
+# ============================================================
+elif page == "FES Simulation":
+    section_title("FES Wrist Simulation", "1-DOF wrist palmar-flexion response driven by electrical stimulation of FCR.")
+    setup, output = st.columns([0.85, 1.45], gap="large")
+    with setup:
+        with st.container(border=True):
+            st.subheader("Simulation Setup")
+            subject_id = st.selectbox("Subject Model", list(SUBJECT_LABELS), format_func=lambda x: SUBJECT_LABELS[x], key="fes_subject")
+            profile = st.selectbox("Stimulation Pattern", ["Step Response", "Ramp Response", "Custom"], key="fes_profile")
+            duration = st.slider("Duration (s)", 10.0, 30.0, 30.0, 1.0, key="fes_duration")
+            amplitude = st.slider("Stimulation Intensity", 0.0, 1.0, 1.0, 0.01, key="fes_amplitude")
+            frequency = st.select_slider("Frequency (Hz)", options=[10, 15, 20, 25, 30, 40], value=20, key="fes_frequency")
+            pulse_width = st.select_slider("Pulse Width (ms)", options=[0.1, 0.2, 0.3, 0.4, 0.5], value=0.2, key="fes_pulse_width")
+            if profile == "Custom":
+                start_time = st.number_input("Start time (s)", 0.0, float(duration), 5.0, 0.5, key="fes_custom_start")
+                end_time = st.number_input("End time (s)", float(start_time), float(duration), min(float(duration), 25.0), 0.5, key="fes_custom_end")
+            elif profile == "Step Response":
+                start_time, end_time = 5.0, min(25.0, float(duration))
+            else:
+                start_time, end_time = 10.0, float(duration)
+            run_fes = st.button("▶  Run FES Simulation", type="primary", use_container_width=True, key="run_fes_simulation")
+            st.caption("Default timing follows the supplied MATLAB Step/Ramp generators (dt = 1 ms, 20 Hz, 0.2 ms pulse width, 50 ms delay).")
+    if run_fes or "fes_simulation_data" not in st.session_state:
+        st.session_state["fes_simulation_data"] = run_fes_simulation(subject_id, profile, duration, amplitude, frequency, pulse_width, 0.001, start_time, end_time)
+        st.session_state["fes_simulation_inputs"] = {"subject_id": subject_id, "profile": profile, "duration": duration}
+    fes = st.session_state["fes_simulation_data"]
+    with output:
+        with st.container(border=True):
+            st.subheader("Wrist Palmar-Flexion Output")
+            k1,k2,k3=st.columns(3)
+            k1.metric("Peak Angle", f"{np.max(fes['angle']):.2f}°")
+            k2.metric("FCR Activation", f"{fes['activation'][-1]:.3f}")
+            k3.metric("Peak FCR Force", f"{np.max(fes['force']):.2f} N")
+            fig=go.Figure()
+            fig.add_trace(go.Scatter(x=fes['time'],y=fes['stim'],name="Stimulus u",line=dict(color="#38bdf8",width=2,shape="hv")))
+            fig.add_trace(go.Scatter(x=fes['time'],y=fes['angle'],name="Wrist angle θ",yaxis="y2",line=dict(color="#35e4d0",width=3)))
+            fig.update_layout(xaxis_title="Time (s)",yaxis=dict(title="Normalized stimulation",range=[-0.05,1.1]),yaxis2=dict(title="Wrist angle (°)",overlaying="y",side="right"))
+            st.plotly_chart(style_plot(fig,350),use_container_width=True,config={"displayModeBar":False})
+        with st.container(border=True):
+            st.subheader("Muscle and Joint Dynamics")
+            dyn=go.Figure()
+            dyn.add_trace(go.Scatter(x=fes['time'],y=fes['activation'],name="FCR activation"))
+            dyn.add_trace(go.Scatter(x=fes['time'],y=fes['force'],name="FCR force (N)",yaxis="y2"))
+            dyn.update_layout(xaxis_title="Time (s)",yaxis=dict(title="Activation",range=[0,1]),yaxis2=dict(title="Force (N)",overlaying="y",side="right"))
+            st.plotly_chart(style_plot(dyn,290),use_container_width=True,config={"displayModeBar":False})
+            st.caption("This is a reduced 1-DOF wrist model using the FCR muscle-length, moment-arm, force-velocity and passive-wrist terms. It is not the full coupled 7-DOF MotionEquation implementation.")
+
+# ============================================================
 # 4. SIMULATION
 # ============================================================
 elif page == "Simulation":
     section_title(
         "Simulation",
-        "Visualisasi model anggota tubuh dan simulasi aktivasi otot selama gerakan siku.",
+        "Legacy elbow demonstration. Untuk model FES–FCR pergelangan tangan, gunakan halaman FES Simulation.",
     )
     setup_col, model_col, playback_col = st.columns(
         [0.88, 1.35, 0.88], gap="medium"
@@ -1340,6 +1429,50 @@ elif page == "Simulation":
         "Hasil bersifat edukasional dan bukan prediksi klinis."
     )
 
+
+# ============================================================
+# VALIDATION AGAINST MATLAB REFERENCE DATA
+# ============================================================
+elif page == "Validation":
+    section_title("Model Validation", "Compare the simulated wrist angle with the supplied MATLAB Step and Ramp response datasets.")
+    vcol, rcol = st.columns([0.8, 1.5], gap="large")
+    with vcol:
+        with st.container(border=True):
+            st.subheader("Reference Dataset")
+            reference_choice = st.selectbox("Reference profile", ["Step Response Subject 1, FCR", "Ramp Response Subject 1, FCR"], key="fes_reference_choice")
+            default_path = Path(__file__).parent / "data" / (reference_choice + ".csv")
+            uploaded = st.file_uploader("Or upload another MATLAB CSV", type=["csv"], key="fes_reference_upload")
+            ref_path = uploaded if uploaded is not None else default_path
+            st.caption("Expected columns: Time, Stim, and Deg6 (wrist palmar-flexion angle in degrees).")
+            st.write("Reference: **" + reference_choice + "**")
+            compare_btn = st.button("Compare Simulation with Reference", type="primary", use_container_width=True, key="fes_compare_reference")
+    with rcol:
+        if "fes_simulation_data" not in st.session_state:
+            st.info("Run an FES simulation first, then return here to compare it with the reference dataset.")
+        else:
+            if compare_btn or "fes_validation_result" not in st.session_state:
+                try:
+                    ref = load_reference_csv(ref_path, reference_choice)
+                    st.session_state["fes_reference_data"] = ref
+                    st.session_state["fes_validation_result"] = compare_with_reference(st.session_state["fes_simulation_data"], ref)
+                except Exception as exc:
+                    st.error(f"Unable to read reference CSV: {exc}")
+            if "fes_validation_result" in st.session_state:
+                result=st.session_state["fes_validation_result"]
+                a,b,c=st.columns(3)
+                a.metric("MAE",f"{result['mae']:.3f}°")
+                b.metric("RMSE",f"{result['rmse']:.3f}°")
+                c.metric("Max Error",f"{result['max_abs_error']:.3f}°")
+                vf=go.Figure()
+                vf.add_trace(go.Scatter(x=result['time'],y=result['reference_angle'],name="MATLAB reference",line=dict(color="#ffad70",width=2.5)))
+                vf.add_trace(go.Scatter(x=result['time'],y=result['simulated_angle'],name="Python simulation",line=dict(color="#35e4d0",width=2.5)))
+                vf.update_layout(xaxis_title="Time (s)",yaxis_title="Wrist palmar-flexion angle (°)")
+                st.plotly_chart(style_plot(vf,390),use_container_width=True,config={"displayModeBar":False})
+                errfig=go.Figure(go.Scatter(x=result['time'],y=result['error'],name="Simulation - reference",line=dict(color="#a78bfa",width=2)))
+                errfig.add_hline(y=0,line_dash="dash",line_color="#9eb7cb")
+                errfig.update_layout(xaxis_title="Time (s)",yaxis_title="Angle error (°)")
+                st.plotly_chart(style_plot(errfig,240,False),use_container_width=True,config={"displayModeBar":False})
+                st.caption("Metrics are computed after interpolating the Python output onto the reference timestamps. A small error is not guaranteed: the current Python model is reduced-order, while the MATLAB source uses coupled 7-DOF dynamics.")
 
 # ============================================================
 # 5. RESULTS & EVALUATION
