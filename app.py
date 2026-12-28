@@ -983,10 +983,8 @@ elif page == "FES Simulation":
         metric_cols[5].metric("Aktivasi puncak", f"{float(np.max(activation)):.2f}")
 
         response_tabs = st.tabs([
-            "Respons (gaya MATLAB)",
             "Input & output terpisah",
             "Semua sendi",
-            "Tangan 3D",
         ])
 
         def dashboard_plot(fig, height=300, show_legend=False):
@@ -994,19 +992,27 @@ elif page == "FES Simulation":
                 template="plotly_white",
                 paper_bgcolor="#fffaf0",
                 plot_bgcolor="#fffdf7",
-                font=dict(family="Inter, Arial, sans-serif", color="#4b5563", size=11),
+                font=dict(family="Inter, Arial, sans-serif", color="#263445", size=13),
                 margin=dict(l=42, r=18, t=48, b=38),
                 height=height,
                 showlegend=show_legend,
-                legend=dict(orientation="h", y=1.08, x=0),
+                legend=dict(
+                    orientation="h", y=1.08, x=0,
+                    font=dict(family="Inter, Arial, sans-serif", size=12, color="#263445")
+                ),
+                title_font=dict(family="Inter, Arial, sans-serif", size=16, color="#172638"),
             )
             fig.update_xaxes(
-                showgrid=True, gridcolor="#e9e1d2",
-                zerolinecolor="#d9cfbd", linecolor="#d9cfbd"
+                showgrid=True, gridcolor="#ded7c9",
+                zerolinecolor="#a99f8e", linecolor="#8b8172",
+                tickfont=dict(color="#263445", size=12),
+                title_font=dict(color="#263445", size=13)
             )
             fig.update_yaxes(
-                showgrid=True, gridcolor="#e9e1d2",
-                zerolinecolor="#d9cfbd", linecolor="#d9cfbd"
+                showgrid=True, gridcolor="#ded7c9",
+                zerolinecolor="#a99f8e", linecolor="#8b8172",
+                tickfont=dict(color="#263445", size=12),
+                title_font=dict(color="#263445", size=13)
             )
             return fig
 
@@ -1018,28 +1024,20 @@ elif page == "FES Simulation":
             ))
 
         with response_tabs[0]:
-            st.markdown(f"### {inputs.get('profile', profile)} · Subjek {inputs.get('subject_id', subject_id)} · FCR")
-            st.caption("Respons sudut wrist hasil simulasi Python. Data referensi MATLAB dapat dibandingkan melalui tab Results & Validation.")
-            response_fig = go.Figure()
-            add_smooth_trace(response_fig, t, angle, "Wrist palmar-flexion", "#c96d72", 3.2)
-            response_fig.update_layout(xaxis_title="Waktu (s)", yaxis_title="Sudut (deg)")
-            st.plotly_chart(dashboard_plot(response_fig, 430), use_container_width=True, config={"displaylogo": False})
-
-        with response_tabs[1]:
             input_col, output_col = st.columns(2, gap="large")
             with input_col:
                 st.markdown("#### Input stimulasi FES")
                 input_fig = go.Figure()
                 input_fig.add_trace(go.Scatter(
                     x=t, y=stim, name="Stimulasi", mode="lines",
-                    line=dict(color="#d5a15e", width=2.8, shape="hv"),
+                    line=dict(color="#b87516", width=2.8, shape="hv"),
                 ))
                 input_fig.update_layout(xaxis_title="Waktu (s)", yaxis_title="Amplitudo ternormalisasi", yaxis=dict(range=[-0.05, 1.1]))
                 st.plotly_chart(dashboard_plot(input_fig, 330), use_container_width=True, config={"displaylogo": False})
             with output_col:
                 st.markdown("#### Output sudut wrist")
                 output_fig = go.Figure()
-                add_smooth_trace(output_fig, t, angle, "Sudut wrist", "#bd6d72", 3)
+                add_smooth_trace(output_fig, t, angle, "Sudut wrist", "#b74752", 3)
                 output_fig.update_layout(xaxis_title="Waktu (s)", yaxis_title="Sudut (deg)")
                 st.plotly_chart(dashboard_plot(output_fig, 330), use_container_width=True, config={"displaylogo": False})
 
@@ -1047,17 +1045,17 @@ elif page == "FES Simulation":
             with c1:
                 st.markdown("#### Aktivasi FCR")
                 af = go.Figure()
-                add_smooth_trace(af, t, activation, "Aktivasi FCR", "#7d77b8", 2.8)
+                add_smooth_trace(af, t, activation, "Aktivasi FCR", "#6651a5", 2.8)
                 af.update_layout(xaxis_title="Waktu (s)", yaxis_title="Aktivasi", yaxis=dict(range=[0, 1.05]))
                 st.plotly_chart(dashboard_plot(af, 280), use_container_width=True, config={"displaylogo": False})
             with c2:
                 st.markdown("#### Gaya dan torsi FCR")
                 ff = go.Figure()
-                add_smooth_trace(ff, t, data["force"], "Gaya FCR (N)", "#4c9c9a", 2.6)
+                add_smooth_trace(ff, t, data["force"], "Gaya FCR (N)", "#087f83", 2.6)
                 ff.add_trace(go.Scatter(
                     x=t, y=data["active_torque"], name="Torsi aktif (N·m)",
                     yaxis="y2", mode="lines",
-                    line=dict(color="#d5a15e", width=2.4, shape="spline", smoothing=0.55),
+                    line=dict(color="#b87516", width=2.4, shape="spline", smoothing=0.55),
                 ))
                 ff.update_layout(
                     xaxis_title="Waktu (s)", yaxis=dict(title="Gaya (N)"),
@@ -1065,7 +1063,7 @@ elif page == "FES Simulation":
                 )
                 st.plotly_chart(dashboard_plot(ff, 280, True), use_container_width=True, config={"displaylogo": False})
 
-        with response_tabs[2]:
+        with response_tabs[1]:
             st.markdown("### Respons seluruh sendi (data referensi MATLAB)")
             st.caption("CSV referensi dosen berisi sudut Deg1–Deg7 dan posisi Rad1–Rad7. Grafik berikut menampilkan sendi 4–7 seperti contoh dashboard.")
             ref_name = "Step Response Subject 1, FCR" if "Step" in inputs.get("profile", profile) else "Ramp Response Subject 1, FCR"
@@ -1074,10 +1072,10 @@ elif page == "FES Simulation":
                 try:
                     ref_df = pd.read_csv(ref_path)
                     joint_specs = [
-                        ("Deg4", "Siku (sendi 4)", "#59636f"),
-                        ("Deg5", "Pronasi / supinasi (sendi 5)", "#c49a62"),
-                        ("Deg6", "Pergelangan dorsi / palmar (sendi 6)", "#bd6d72"),
-                        ("Deg7", "Pergelangan ulnar / radial (sendi 7)", "#9b8792"),
+                        ("Deg4", "Siku (sendi 4)", "#3d5268"),
+                        ("Deg5", "Pronasi / supinasi (sendi 5)", "#a66a19"),
+                        ("Deg6", "Pergelangan dorsi / palmar (sendi 6)", "#b74752"),
+                        ("Deg7", "Pergelangan ulnar / radial (sendi 7)", "#79566e"),
                     ]
                     joint_rows = st.columns(2, gap="large")
                     for j, (column, label, color) in enumerate(joint_specs):
@@ -1085,7 +1083,7 @@ elif page == "FES Simulation":
                             if column in ref_df.columns and "Time" in ref_df.columns:
                                 joint_fig = go.Figure()
                                 add_smooth_trace(joint_fig, ref_df["Time"], ref_df[column], label, color, 2.8)
-                                joint_fig.update_layout(title=label, xaxis_title="Waktu (s)", yaxis_title="Sudut (deg)")
+                                joint_fig.update_layout(title=dict(text=label, font=dict(size=16, color="#172638")), xaxis_title="Waktu (s)", yaxis_title="Sudut (deg)")
                                 st.plotly_chart(dashboard_plot(joint_fig, 275), use_container_width=True, config={"displaylogo": False})
                             else:
                                 st.warning(f"Kolom {column} tidak tersedia pada {ref_name}.")
@@ -1094,36 +1092,6 @@ elif page == "FES Simulation":
             else:
                 st.warning(f"CSV referensi {ref_name}.csv tidak ditemukan pada folder data/.")
             st.info("Catatan: grafik seluruh sendi berasal dari CSV referensi MATLAB Subject 1. Model Python yang berjalan saat ini tetap merupakan model wrist FCR 1-DOF.")
-
-        with response_tabs[3]:
-            st.markdown("### Visualisasi anatomi pergelangan tangan")
-            st.caption("Drag untuk memutar · scroll untuk zoom · gunakan panel untuk mengatur struktur anatomi.")
-            anatomy_col, control_col = st.columns([1.7, 0.8], gap="medium")
-            with control_col:
-                show_radius = st.checkbox("Radius", True, key="dash_radius")
-                show_ulna = st.checkbox("Ulna", True, key="dash_ulna")
-                show_carpals = st.checkbox("Carpal bones", True, key="dash_carpals")
-                show_metacarpals = st.checkbox("Metacarpals", True, key="dash_metacarpals")
-                show_phalanges = st.checkbox("Phalanges", True, key="dash_phalanges")
-                show_fcr = st.checkbox("FCR muscle", True, key="dash_fcr")
-                show_fcu = st.checkbox("FCU muscle", True, key="dash_fcu")
-                show_fcr_tendon = st.checkbox("FCR tendon", True, key="dash_fcr_tendon")
-                show_fcu_tendon = st.checkbox("FCU tendon", True, key="dash_fcu_tendon")
-            with anatomy_col:
-                wrist_fig = build_wrist_figure(
-                    show_radius=show_radius, show_ulna=show_ulna,
-                    show_carpals=show_carpals, show_metacarpals=show_metacarpals,
-                    show_phalanges=show_phalanges, show_fcr=show_fcr,
-                    show_fcu=show_fcu, show_fcr_tendon=show_fcr_tendon,
-                    show_fcu_tendon=show_fcu_tendon,
-                    fcr_activation=int(float(np.max(activation)) * 100),
-                    fcu_activation=10,
-                )
-                st.plotly_chart(
-                    wrist_fig, use_container_width=True,
-                    config={"displaylogo": False, "displayModeBar": True,
-                            "modeBarButtonsToRemove": ["lasso3d", "select3d"]},
-                )
 
     st.caption(
         f"Subjek: {SUBJECT_LABELS.get(inputs.get('subject_id', subject_id))} · "
