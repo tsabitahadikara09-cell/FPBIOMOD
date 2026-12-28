@@ -3,6 +3,7 @@ import base64
 from pathlib import Path
 import numpy as np
 import plotly.graph_objects as go
+from scipy.interpolate import PchipInterpolator
 
 from modules.muscle_model import FCR, fcr_force, fcr_moment_arm, fcr_muscle_length
 from modules.subject_parameters import get_subject_parameters, SUBJECT_LABELS
@@ -452,6 +453,43 @@ def section_title(title, subtitle):
 
 
 def style_plot(fig, height=360, show_legend=True):
+    """Apply the BioMotion theme and visually smooth continuous curves.
+
+    PCHIP only densifies the points used for display. It does not modify the
+    simulation arrays or the values used by validation metrics. Step-shaped
+    stimulation traces (shape='hv') are deliberately left unchanged.
+    """
+    for trace in fig.data:
+        if getattr(trace, "type", None) != "scatter":
+            continue
+        line = getattr(trace, "line", None)
+        if line is not None and getattr(line, "shape", None) == "hv":
+            continue
+        if getattr(trace, "mode", None) not in ("lines", "lines+markers"):
+            continue
+        try:
+            x = np.asarray(trace.x, dtype=float)
+            y = np.asarray(trace.y, dtype=float)
+            valid = np.isfinite(x) & np.isfinite(y)
+            x, y = x[valid], y[valid]
+            if len(x) < 4:
+                continue
+            order = np.argsort(x)
+            x, y = x[order], y[order]
+            x_unique, unique_idx = np.unique(x, return_index=True)
+            y_unique = y[unique_idx]
+            if len(x_unique) < 4:
+                continue
+            x_smooth = np.linspace(x_unique[0], x_unique[-1], min(1800, len(x_unique) * 4))
+            y_smooth = PchipInterpolator(x_unique, y_unique)(x_smooth)
+            trace.x = x_smooth
+            trace.y = y_smooth
+            if line is not None:
+                line.width = max(float(line.width or 2), 2.2)
+        except (TypeError, ValueError, AttributeError):
+            # Keep the original trace if it contains non-numeric/categorical data.
+            continue
+
     fig.update_layout(
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
@@ -628,7 +666,7 @@ if page == "Home":
             )
             st.write("")
             if st.button("Mulai Simulasi  →", key="home_start", use_container_width=False):
-                st.session_state["navigation"] = "Motion System"
+                st.session_state["navigation"] = "FES Simulation"
                 st.rerun()
         with hero_art:
             st.markdown(
