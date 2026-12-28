@@ -4,20 +4,7 @@ from pathlib import Path
 import numpy as np
 import plotly.graph_objects as go
 
-from modules.motion_system import (
-    make_2d_arm_figure,
-    make_3d_arm_figure,
-    motion_curves,
-)
-from modules.musculoskeletal import (
-    hill_muscle_result,
-    activation_curve,
-    force_length_curve,
-    force_velocity_curve,
-    torque_curve,
-)
-from modules.simulation import run_elbow_simulation
-from modules.evaluation import evaluate_simulation, compare_scenarios
+from modules.muscle_model import FCR, fcr_force, fcr_moment_arm, fcr_muscle_length
 from modules.subject_parameters import get_subject_parameters, SUBJECT_LABELS
 from modules.recruitment import recruitment_curve
 from modules.simulation import run_fes_simulation
@@ -553,18 +540,13 @@ def sidebar_navigation():
             """,
             unsafe_allow_html=True,
         )
-        # Five dedicated buttons: avoids radio circles and keeps each menu item
-        # as a full-width navigation card like the reference screenshot.
         pages = [
             ("Home", "nav_home"),
-            ("Motion System", "nav_motion"),
-            ("Musculoskeletal", "nav_musculoskeletal"),
-            ("Simulation", "nav_simulation"),
-            ("FES Configuration", "nav_fes_config"),
+            ("Subject & Recruitment", "nav_subject"),
+            ("Musculoskeletal Model", "nav_musculoskeletal"),
             ("FES Simulation", "nav_fes_simulation"),
             ("3D Model", "nav_model_3d"),
-            ("Results", "nav_results"),
-            ("Validation", "nav_validation"),
+            ("Results & Validation", "nav_validation"),
         ]
         current = st.session_state.get("navigation", "Home")
         valid_pages = [item[0] for item in pages]
@@ -582,13 +564,12 @@ def sidebar_navigation():
             ):
                 st.session_state["navigation"] = page_name
                 st.rerun()
-        selected = st.session_state.get("navigation", "Home")
         st.markdown(
             "<div style='position:fixed;bottom:18px;color:#71899d;font-size:.8rem;'>"
-            "BioMotion Simulator · Version 1.0.0</div>",
+            "BioMotion Simulator · FES–FCR Model</div>",
             unsafe_allow_html=True,
         )
-    return selected
+    return st.session_state.get("navigation", "Home")
 
 
 # ============================================================
@@ -695,189 +676,59 @@ if page == "Home":
 # ============================================================
 # 2. MOTION SYSTEM MODELLING
 # ============================================================
-elif page == "Motion System":
+elif page == "Subject & Recruitment":
     section_title(
-        "Motion System Modelling",
-        "Konfigurasi parameter simulasi gerakan 2D.",
+        "Subject Parameters & Recruitment",
+        "Konfigurasi karakteristik recruitment FCR berdasarkan parameter SubjectParam.m dan RecruitmentCurve.m dari dosen."
     )
-    config_tab, visual_tab = st.tabs(
-        ["Simulation Configuration", "2D Visualization"]
-    )
-
-    with config_tab:
-        params_col, summary_col = st.columns([1.55, 0.9], gap="large")
-        with params_col:
-            with st.container(border=True):
-                st.subheader("Simulation Parameters")
-                left, right = st.columns(2, gap="medium")
-                with left:
-                    body_segment = st.selectbox(
-                        "Body Segment",
-                        ["Upper Limb (Lengan)"],
-                        key="motion_body_segment",
-                    )
-                    movement_type = st.selectbox(
-                        "Movement Type",
-                        ["Elbow Flexion – Extension"],
-                        key="motion_movement_type",
-                    )
-                    initial_angle = st.slider(
-                        "Initial Angle (°)", 0, 150, 0, key="motion_initial"
-                    )
-                with right:
-                    final_angle = st.slider(
-                        "Final Angle (°)", 0, 150, 120, key="motion_final"
-                    )
-                    angular_speed = st.slider(
-                        "Angular Speed (°/s)", 10, 180, 60, key="motion_speed"
-                    )
-                    duration = st.slider(
-                        "Duration (s)", 1.0, 10.0, 5.0, 0.5, key="motion_duration"
-                    )
-
-                length_col1, length_col2 = st.columns(2)
-                with length_col1:
-                    upper_len = st.slider(
-                        "Upper-arm length (m)", 0.20, 0.40, 0.30, 0.01,
-                        key="motion_upper_length",
-                    )
-                with length_col2:
-                    fore_len = st.slider(
-                        "Forearm length (m)", 0.18, 0.36, 0.26, 0.01,
-                        key="motion_fore_length",
-                    )
-
-                sample_interval = 0.01
-                total_samples = int(round(duration / sample_interval)) + 1
-                run_motion = st.button(
-                    "▶  Run Simulation",
-                    key="run_motion_configuration",
-                    use_container_width=True,
-                )
-                if run_motion:
-                    t_motion, angle_motion, velocity_motion = motion_curves(
-                        initial_angle, final_angle, duration, n=total_samples
-                    )
-                    st.session_state["motion_result"] = {
-                        "time": t_motion,
-                        "angle": angle_motion,
-                        "velocity": velocity_motion,
-                        "upper_len": upper_len,
-                        "fore_len": fore_len,
-                        "duration": duration,
-                        "initial_angle": initial_angle,
-                        "final_angle": final_angle,
-                        "angular_speed": angular_speed,
-                    }
-                    st.success("Motion configuration berhasil dijalankan.")
-
-        with summary_col:
-            with st.container(border=True):
-                st.subheader("Configuration Summary")
-                summary_items = [
-                    ("Body Segment", body_segment),
-                    ("Movement Type", movement_type),
-                    ("Angle Range", f"{initial_angle}° – {final_angle}°"),
-                    ("Angular Speed", f"{angular_speed} °/s"),
-                    ("Duration", f"{duration:.1f} s"),
-                    ("Total Samples", f"{total_samples:,}"),
-                ]
-                for label, value in summary_items:
-                    st.markdown(
-                        f"<div class='summary-label'>{label}</div>"
-                        f"<div class='summary-value'>{value}</div>",
-                        unsafe_allow_html=True,
-                    )
-                if "motion_result" in st.session_state:
-                    st.success("Simulation configured")
-                else:
-                    st.info("Atur parameter lalu tekan Run Simulation.")
-
-    with visual_tab:
-        saved = st.session_state.get("motion_result")
-        if saved is None:
-            st.info("Atur parameter pada tab Simulation Configuration, lalu jalankan simulasi.")
-            visual_angle = 120.0
-            visual_upper, visual_fore = 0.30, 0.26
-            visual_duration = 5.0
-            visual_t = np.linspace(0, visual_duration, 101)
-            visual_angles = np.linspace(0, visual_angle, 101)
-            visual_velocity = np.gradient(visual_angles, visual_t)
-        else:
-            visual_angle = float(saved["angle"][-1])
-            visual_upper, visual_fore = saved["upper_len"], saved["fore_len"]
-            visual_duration = saved["duration"]
-            visual_t = saved["time"]
-            visual_angles = saved["angle"]
-            visual_velocity = saved["velocity"]
-
-        with st.container():
-            figure_col, metrics_col = st.columns([1.45, 0.8], gap="large")
-            with figure_col:
-                with st.container(border=True):
-                    st.subheader("2D Motion Visualization")
-                    angle_index = st.slider(
-                        "Playback position",
-                        0,
-                        len(visual_t) - 1,
-                        len(visual_t) - 1,
-                        key="motion_2d_playback",
-                    )
-                    st.plotly_chart(
-                        style_plot(
-                            make_2d_arm_figure(
-                                float(visual_angles[angle_index]),
-                                visual_upper,
-                                visual_fore,
-                            ),
-                            430,
-                            False,
-                        ),
-                        use_container_width=True,
-                        config={"displayModeBar": False},
-                    )
-                    st.caption(
-                        f"t = {visual_t[angle_index]:.2f} s  |  "
-                        f"θ = {visual_angles[angle_index]:.1f}°"
-                    )
-            with metrics_col:
-                with st.container(border=True):
-                    st.subheader("Motion Information")
-                    st.metric("Joint Angle", f"{visual_angles[angle_index]:.1f}°")
-                    st.metric("Angular Velocity", f"{visual_velocity[angle_index]:.1f} °/s")
-                    st.metric("Duration", f"{visual_duration:.1f} s")
-                    st.metric(
-                        "Range of Motion",
-                        f"{abs(visual_angles[-1] - visual_angles[0]):.1f}°",
-                    )
-                with st.container(border=True):
-                    st.subheader("Angle Response")
-                    fig = go.Figure()
-                    fig.add_trace(
-                        go.Scatter(
-                            x=visual_t,
-                            y=visual_angles,
-                            name="Joint angle",
-                            line=dict(color="#35e4d0", width=3),
-                        )
-                    )
-                    fig.add_vline(
-                        x=float(visual_t[angle_index]),
-                        line_dash="dash",
-                        line_color="#ffad70",
-                    )
-                    fig.update_layout(xaxis_title="Time (s)", yaxis_title="Angle (°)")
-                    st.plotly_chart(
-                        style_plot(fig, 250),
-                        use_container_width=True,
-                        config={"displayModeBar": False},
-                    )
+    c1, c2 = st.columns([0.9, 1.45], gap="large")
+    with c1:
+        with st.container(border=True):
+            st.subheader("Subject Configuration")
+            subject_labels = [f"S{i}" for i in range(1, 11)] + [f"AS{i}" for i in range(1, 6)] + ["S16 (Paralyzed)"]
+            subject_id = st.selectbox(
+                "Subject model", list(range(1, 17)),
+                format_func=lambda x: f"{subject_labels[x-1]} — {SUBJECT_LABELS[x]}",
+                index=0, key="fes_subject_id"
+            )
+            p = get_subject_parameters(subject_id)
+            st.markdown("---")
+            st.subheader("FCR Recruitment Parameters")
+            st.metric("Uc", f"{p['uc']:.3f}")
+            st.metric("Uh", f"{p['uh']:.3f}")
+            st.metric("Xc", f"{p['xc']:.3f}")
+            st.metric("Yc", f"{p['yc']:.3f}")
+            st.markdown("---")
+            st.subheader("Activation Dynamics")
+            st.write(f"Dead time: **{p['dead_time_s']*1000:.0f} ms**")
+            st.write(f"Rise time constant (Tr): **{p['Tr']:.3f} s**")
+            st.write(f"Fall time constant (Tf): **{p['Tf']:.3f} s**")
+            st.write(f"Sampling interval (dt): **{p['dt']:.3f} s**")
+            st.caption("Parameter recruitment dan delay mengikuti SubjectParam.m. FCR menggunakan indeks otot ke-8.")
+    with c2:
+        with st.container(border=True):
+            st.subheader("FCR Recruitment Characteristic")
+            intensity = np.linspace(0, 1, 301)
+            recruitment = recruitment_curve(intensity, subject_id)
+            rf = go.Figure()
+            rf.add_trace(go.Scatter(x=intensity, y=recruitment, name="FCR recruitment", line=dict(color="#35e4d0", width=3)))
+            rf.add_vline(x=p["xc"], line_dash="dash", line_color="#ffad70", annotation_text="Xc")
+            rf.update_layout(xaxis_title="Normalized stimulation intensity", yaxis_title="Recruitment response", yaxis=dict(range=[0, 1.05]))
+            st.plotly_chart(style_plot(rf, 390), use_container_width=True, config={"displayModeBar": False})
+            selected_u = st.slider("Stimulation intensity", 0.0, 1.0, 0.8, 0.01, key="recruitment_probe")
+            selected_response = float(recruitment_curve(np.array([selected_u]), subject_id)[0])
+            st.metric("Recruitment response at selected intensity", f"{selected_response:.4f}")
+            st.progress(float(np.clip(selected_response, 0, 1)))
+            st.info("Kurva menggunakan Uc·tanh(Uh·(u−Xc))+Yc, kemudian nilai negatif dibatasi menjadi nol. Untuk S16, aturan khusus pada RecruitmentCurve.m diterapkan.")
+    with st.container(border=True):
+        st.subheader("Subject Parameter Overview")
+        rows = []
+        for sid in range(1, 17):
+            sp = get_subject_parameters(sid)
+            rows.append({"Subject": SUBJECT_LABELS[sid], "Uc": sp["uc"], "Uh": sp["uh"], "Xc": sp["xc"], "Yc": sp["yc"], "Dead time (ms)": sp["dead_time_s"]*1000, "Tr (s)": sp["Tr"], "Tf (s)": sp["Tf"]})
+        st.dataframe(rows, use_container_width=True, hide_index=True)
 
 
-
-# ============================================================
-# 3D WRIST MODEL
-# ============================================================
 elif page == "3D Model":
     section_title(
         "3D Wrist Model",
@@ -949,724 +800,213 @@ elif page == "3D Model":
 # ============================================================
 # 3. MUSCULOSKELETAL MODELLING
 # ============================================================
-elif page == "Musculoskeletal":
+elif page == "Musculoskeletal Model":
     section_title(
-        "Musculoskeletal Modelling",
-        "Pemodelan aktivasi otot, gaya otot, dan torsi sendi menggunakan Hill-Type Muscle Model.",
+        "FCR Musculoskeletal Model",
+        "Model gaya otot, panjang otot, kecepatan kontraksi, moment arm, dan torsi wrist palmar-flexion berdasarkan Musculoskeletal.m."
     )
-    model_tab, length_tab, velocity_tab, torque_tab = st.tabs(
-        ["Model Otot", "Length–Force", "Velocity–Force", "Joint Torque"]
-    )
-
-    with model_tab:
-        parameter_col, model_col, result_col = st.columns(
-            [0.95, 1.15, 0.95], gap="medium"
-        )
-        with parameter_col:
-            with st.container(border=True):
-                st.subheader("Muscle Parameters")
-                muscle_name = st.selectbox(
-                    "Muscle",
-                    ["Biceps Brachii", "Triceps Brachii"],
-                    key="hill_muscle_name",
-                )
-                activation = st.slider(
-                    "Activation (a)", 0.0, 1.0, 0.60, 0.05,
-                    key="hill_activation",
-                )
-                fmax = st.number_input(
-                    "Max Force (Fmax) · N",
-                    min_value=100.0,
-                    max_value=3000.0,
-                    value=1500.0 if muscle_name == "Biceps Brachii" else 1200.0,
-                    step=50.0,
-                    key="hill_fmax",
-                )
-                norm_length = st.slider(
-                    "Muscle Length (l/l₀)",
-                    0.5, 1.5, 1.0, 0.05,
-                    key="hill_length",
-                )
-                norm_velocity = st.slider(
-                    "Contraction Velocity (v/vmax)",
-                    -1.0, 1.0, 0.0, 0.05,
-                    key="hill_velocity",
-                )
-                moment_arm = st.slider(
-                    "Moment Arm (m)",
-                    0.01, 0.08, 0.04, 0.005,
-                    key="hill_moment_arm",
-                )
-                calculate_muscle = st.button(
-                    "▦  Calculate",
-                    use_container_width=True,
-                    key="calculate_muscle",
-                )
-                if calculate_muscle:
-                    st.session_state["hill_calculation_done"] = True
-
-        muscle_result = hill_muscle_result(
-            activation, fmax, norm_length, norm_velocity, moment_arm
-        )
-
-        with model_col:
-            with st.container(border=True):
-                st.subheader("Hill-Type Muscle Model")
-                st.latex(r"F_{active}=aF_{max}f_l(l)f_v(v)")
-                st.latex(r"F_{total}=F_{active}+F_{passive}")
-                st.markdown(
-                    """
-                    <div class="hill-schematic">
-                      <div class="hill-element">CE<span>Contractile<br>Element</span></div>
-                      <div class="hill-connector">—</div>
-                      <div class="hill-element">SE<span>Series Elastic<br>Element</span></div>
-                    </div>
-                    <div style="text-align:center;color:#a9bfd1;font-size:.9rem;">
-                      PE · Parallel Elastic Element
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-                st.markdown("---")
-                st.markdown("**Model components**")
-                st.markdown(
-                    "- **CE:** Contractile Element\n"
-                    "- **SE:** Series Elastic Element\n"
-                    "- **PE:** Parallel Elastic Element"
-                )
-                st.caption(
-                    "Model Hill-type edukasional untuk memperlihatkan hubungan aktivasi, "
-                    "panjang, kecepatan, dan gaya otot."
-                )
-
-        with result_col:
-            with st.container(border=True):
-                st.subheader("Calculation Results")
-                st.metric("Active Force", f"{muscle_result['active_force']:.1f} N")
-                st.metric("Total Force", f"{muscle_result['total_force']:.1f} N")
-                st.metric("Muscle Torque", f"{muscle_result['torque']:.2f} N·m")
-                st.metric("Activation", f"{activation:.2f}")
-                if st.session_state.get("hill_calculation_done", False):
-                    st.success("Muscle calculation updated.")
-            with st.container(border=True):
-                st.subheader("Muscle Activation")
-                time_activation, activation_values = activation_curve(
-                    activation, duration=5.0
-                )
-                fig = go.Figure(
-                    go.Scatter(
-                        x=time_activation,
-                        y=activation_values,
-                        line=dict(color="#35e4d0", width=3),
-                        name="Activation",
-                    )
-                )
-                fig.update_layout(
-                    xaxis_title="Time (s)",
-                    yaxis_title="Activation",
-                    yaxis=dict(range=[0, 1]),
-                )
-                st.plotly_chart(
-                    style_plot(fig, 245, False),
-                    use_container_width=True,
-                    config={"displayModeBar": False},
-                )
-
-    with length_tab:
+    pcol, vcol = st.columns([0.85, 1.4], gap="large")
+    with pcol:
         with st.container(border=True):
-            st.subheader("Length–Force Relationship")
-            lengths, length_forces = force_length_curve()
-            fig = go.Figure()
-            fig.add_trace(
-                go.Scatter(
-                    x=lengths,
-                    y=length_forces,
-                    mode="lines",
-                    line=dict(color="#35e4d0", width=4),
-                    fill="tozeroy",
-                    fillcolor="rgba(53,228,208,.10)",
-                    name="Active force",
-                )
-            )
-            fig.add_vline(
-                x=1.0, line_dash="dash", line_color="#ffad70",
-                annotation_text="Optimal length",
-            )
-            fig.update_layout(
-                xaxis_title="Normalized Muscle Length (l/l₀)",
-                yaxis_title="Normalized Active Force",
-            )
-            st.plotly_chart(
-                style_plot(fig, 440, False),
-                use_container_width=True,
-                config={"displayModeBar": False},
-            )
-            st.info(
-                "Gaya aktif mencapai nilai maksimum pada panjang otot optimal "
-                "(l/l₀ = 1.0) pada model ilustratif ini."
-            )
-
-    with velocity_tab:
-        with st.container(border=True):
-            st.subheader("Force–Velocity Relationship")
-            velocities, velocity_forces = force_velocity_curve()
-            fig = go.Figure()
-            fig.add_trace(
-                go.Scatter(
-                    x=velocities,
-                    y=velocity_forces,
-                    line=dict(color="#a78bfa", width=4),
-                    name="Force–velocity",
-                )
-            )
-            fig.add_vline(x=0, line_dash="dash", line_color="#ffad70")
-            fig.update_layout(
-                xaxis_title="Normalized Contraction Velocity (v/vmax)",
-                yaxis_title="Normalized Active Force",
-            )
-            st.plotly_chart(
-                style_plot(fig, 440, False),
-                use_container_width=True,
-                config={"displayModeBar": False},
-            )
-            st.info(
-                "Kecepatan positif merepresentasikan pemendekan otot (concentric), "
-                "sedangkan kecepatan negatif merepresentasikan pemanjangan otot (eccentric)."
-            )
-
-    with torque_tab:
-        torque_parameter, torque_result = st.columns([1, 1], gap="large")
-        with torque_parameter:
-            with st.container(border=True):
-                st.subheader("Joint Torque Parameters")
-                joint_angle = st.slider(
-                    "Joint Angle (°)", 0, 150, 90, key="joint_torque_angle"
-                )
-                muscle_force = st.slider(
-                    "Muscle Force (N)", 0, 2000, 900, 25,
-                    key="joint_torque_force",
-                )
-                torque_arm = st.slider(
-                    "Moment Arm (m)", 0.01, 0.08, 0.04, 0.005,
-                    key="joint_torque_arm",
-                )
-        with torque_result:
-            with st.container(border=True):
-                st.subheader("Joint Torque Result")
-                joint_torque = torque_curve(muscle_force, torque_arm)
-                st.metric("Calculated Torque", f"{joint_torque:.2f} N·m")
-                st.latex(r"\tau = F \times r")
-                st.write(f"Joint angle: **{joint_angle}°**")
-                st.write(f"Muscle force: **{muscle_force:.1f} N**")
-                st.write(f"Moment arm: **{torque_arm:.3f} m**")
-
-
-# ============================================================
-# FES MODEL CONFIGURATION
-# ============================================================
-elif page == "FES Configuration":
-    section_title("FES Model Configuration", "Subject-specific recruitment and activation parameters for FCR stimulation.")
-    left, right = st.columns([0.9, 1.35], gap="large")
-    with left:
-        with st.container(border=True):
-            st.subheader("Subject Model")
-            subject_id = st.selectbox("Subject", list(SUBJECT_LABELS), format_func=lambda x: SUBJECT_LABELS[x], index=0, key="fes_config_subject")
-            p = get_subject_parameters(subject_id)
-            st.markdown("**FCR Recruitment Parameters**")
-            st.metric("u_c", f"{p['uc']:.3f}")
-            st.metric("u_h", f"{p['uh']:.3f}")
-            st.metric("x_c", f"{p['xc']:.3f}")
-            st.metric("y_c", f"{p['yc']:.3f}")
+            st.subheader("Model Parameters")
+            theta_deg = st.slider("Wrist palmar-flexion angle (°)", -20.0, 80.0, 25.0, 1.0, key="ms_theta")
+            omega_deg = st.slider("Angular velocity (°/s)", -180.0, 180.0, 0.0, 5.0, key="ms_omega")
+            activation = st.slider("FCR activation", 0.0, 1.0, 0.6, 0.01, key="ms_activation")
+            theta = np.deg2rad(theta_deg)
+            omega = np.deg2rad(omega_deg)
+            result = fcr_force(activation, theta, omega)
             st.markdown("---")
-            st.markdown("**Activation Dynamics**")
-            st.write(f"Delay: **{p['dead_time_s']*1000:.0f} ms**")
-            st.write(f"Tᵣ: **{p['Tr']*1000:.0f} ms** · Tբ: **{p['Tf']*1000:.0f} ms**")
-            st.markdown("**Stimulation defaults**")
-            st.write(f"Frequency: **{p['frequency_hz']:.0f} Hz** · Pulse width: **{p['pulse_width_ms']:.1f} ms**")
-    with right:
-        with st.container(border=True):
-            st.subheader("Recruitment Characteristic")
-            stim_range = np.linspace(0, 1, 201)
-            recruit = recruitment_curve(stim_range, subject_id)
-            rf = go.Figure(go.Scatter(x=stim_range, y=recruit, mode="lines", name="FCR recruitment", line=dict(color="#35e4d0", width=3)))
-            rf.update_layout(xaxis_title="Normalized stimulation intensity, u", yaxis_title="Recruited muscle fibers, s(u)", yaxis=dict(range=[0, 1]))
-            st.plotly_chart(style_plot(rf, 360, False), use_container_width=True, config={"displayModeBar": False})
-            st.latex(r"s(u)=u_c\tanh(u_h(u-x_c))+y_c")
-            st.caption("Parameter values are taken from SubjectParam.m; recruitment equation follows RecruitmentCurve.m.")
-
-# ============================================================
-# FES SIMULATION
-# ============================================================
-elif page == "FES Simulation":
-    section_title("FES Wrist Simulation", "1-DOF wrist palmar-flexion response driven by electrical stimulation of FCR.")
-    setup, output = st.columns([0.85, 1.45], gap="large")
-    with setup:
-        with st.container(border=True):
-            st.subheader("Simulation Setup")
-            subject_id = st.selectbox("Subject Model", list(SUBJECT_LABELS), format_func=lambda x: SUBJECT_LABELS[x], key="fes_subject")
-            profile = st.selectbox("Stimulation Pattern", ["Step Response", "Ramp Response", "Custom"], key="fes_profile")
-            duration = st.slider("Duration (s)", 10.0, 30.0, 30.0, 1.0, key="fes_duration")
-            amplitude = st.slider("Stimulation Intensity", 0.0, 1.0, 1.0, 0.01, key="fes_amplitude")
-            frequency = st.select_slider("Frequency (Hz)", options=[10, 15, 20, 25, 30, 40], value=20, key="fes_frequency")
-            pulse_width = st.select_slider("Pulse Width (ms)", options=[0.1, 0.2, 0.3, 0.4, 0.5], value=0.2, key="fes_pulse_width")
-            if profile == "Custom":
-                start_time = st.number_input("Start time (s)", 0.0, float(duration), 5.0, 0.5, key="fes_custom_start")
-                end_time = st.number_input("End time (s)", float(start_time), float(duration), min(float(duration), 25.0), 0.5, key="fes_custom_end")
-            elif profile == "Step Response":
-                start_time, end_time = 5.0, min(25.0, float(duration))
-            else:
-                start_time, end_time = 10.0, float(duration)
-            run_fes = st.button("▶  Run FES Simulation", type="primary", use_container_width=True, key="run_fes_simulation")
-            st.caption("Default timing follows the supplied MATLAB Step/Ramp generators (dt = 1 ms, 20 Hz, 0.2 ms pulse width, 50 ms delay).")
-    if run_fes or "fes_simulation_data" not in st.session_state:
-        st.session_state["fes_simulation_data"] = run_fes_simulation(subject_id, profile, duration, amplitude, frequency, pulse_width, 0.001, start_time, end_time)
-        st.session_state["fes_simulation_inputs"] = {"subject_id": subject_id, "profile": profile, "duration": duration}
-    fes = st.session_state["fes_simulation_data"]
-    with output:
-        with st.container(border=True):
-            st.subheader("Wrist Palmar-Flexion Output")
-            k1,k2,k3=st.columns(3)
-            k1.metric("Peak Angle", f"{np.max(fes['angle']):.2f}°")
-            k2.metric("FCR Activation", f"{fes['activation'][-1]:.3f}")
-            k3.metric("Peak FCR Force", f"{np.max(fes['force']):.2f} N")
-            fig=go.Figure()
-            fig.add_trace(go.Scatter(x=fes['time'],y=fes['stim'],name="Stimulus u",line=dict(color="#38bdf8",width=2,shape="hv")))
-            fig.add_trace(go.Scatter(x=fes['time'],y=fes['angle'],name="Wrist angle θ",yaxis="y2",line=dict(color="#35e4d0",width=3)))
-            fig.update_layout(xaxis_title="Time (s)",yaxis=dict(title="Normalized stimulation",range=[-0.05,1.1]),yaxis2=dict(title="Wrist angle (°)",overlaying="y",side="right"))
-            st.plotly_chart(style_plot(fig,350),use_container_width=True,config={"displayModeBar":False})
-        with st.container(border=True):
-            st.subheader("Muscle and Joint Dynamics")
-            dyn=go.Figure()
-            dyn.add_trace(go.Scatter(x=fes['time'],y=fes['activation'],name="FCR activation"))
-            dyn.add_trace(go.Scatter(x=fes['time'],y=fes['force'],name="FCR force (N)",yaxis="y2"))
-            dyn.update_layout(xaxis_title="Time (s)",yaxis=dict(title="Activation",range=[0,1]),yaxis2=dict(title="Force (N)",overlaying="y",side="right"))
-            st.plotly_chart(style_plot(dyn,290),use_container_width=True,config={"displayModeBar":False})
-            st.caption("This is a reduced 1-DOF wrist model using the FCR muscle-length, moment-arm, force-velocity and passive-wrist terms. It is not the full coupled 7-DOF MotionEquation implementation.")
-
-# ============================================================
-# 4. SIMULATION
-# ============================================================
-elif page == "Simulation":
-    section_title(
-        "Simulation",
-        "Legacy elbow demonstration. Untuk model FES–FCR pergelangan tangan, gunakan halaman FES Simulation.",
-    )
-    setup_col, model_col, playback_col = st.columns(
-        [0.88, 1.35, 0.88], gap="medium"
-    )
-
-    with setup_col:
-        with st.container(border=True):
-            st.subheader("Simulation Configuration")
-            subject = st.selectbox(
-                "Subject", ["Subject 1", "Subject 2", "Subject 3"],
-                key="simulation_subject",
-            )
-            target_muscle = st.selectbox(
-                "Target Muscle",
-                ["Biceps Brachii", "Triceps Brachii"],
-                key="simulation_target_muscle",
-            )
-            stimulation_type = st.selectbox(
-                "Activation Profile",
-                ["Step Response", "Ramp Response"],
-                key="simulation_profile",
-            )
-            biceps_activation = st.slider(
-                "Biceps Activation", 0.0, 1.0, 0.70, 0.05,
-                key="simulation_biceps",
-            )
-            triceps_activation = st.slider(
-                "Triceps Activation", 0.0, 1.0, 0.10, 0.05,
-                key="simulation_triceps",
-            )
-            target_angle = st.slider(
-                "Target Joint Angle (°)", 0, 140, 110,
-                key="simulation_target_angle",
-            )
-            load = st.slider(
-                "External Load (kg)", 0.0, 5.0, 0.5, 0.1,
-                key="simulation_load",
-            )
-            simulation_duration = st.slider(
-                "Simulation Duration (s)", 1.0, 10.0, 5.0, 0.5,
-                key="simulation_duration",
-            )
-            run_simulation = st.button(
-                "▶  Run Simulation",
-                key="run_full_simulation",
-                use_container_width=True,
-            )
-
-    if run_simulation or "simulation_data" not in st.session_state:
-        simulation_data = run_elbow_simulation(
-            biceps_activation,
-            triceps_activation,
-            target_angle,
-            load,
-            simulation_duration,
-        )
-        st.session_state["simulation_data"] = simulation_data
-        st.session_state["simulation_inputs"] = {
-            "subject": subject,
-            "target_muscle": target_muscle,
-            "stimulation_type": stimulation_type,
-            "a_b": biceps_activation,
-            "a_t": triceps_activation,
-            "target": target_angle,
-            "mass": load,
-            "duration": simulation_duration,
-        }
-
-    data = st.session_state["simulation_data"]
-    saved_inputs = st.session_state.get("simulation_inputs", {})
-    with model_col:
-        with st.container(border=True):
-            st.subheader("3D Musculoskeletal Visualization")
-            max_index = len(data["time"]) - 1
-            playback_index = st.slider(
-                "Simulation Playback",
-                0,
-                max_index,
-                max_index,
-                key="simulation_playback_index",
-            )
-            current_angle = float(data["angle"][playback_index])
-
-            # Read the latest widget state before applying visibility to the 3D traces.
-            # The checkboxes are rendered in the Display Options column below.
-            show_upper_arm = st.session_state.get("show_upper_arm", True)
-            show_forearm = st.session_state.get("show_forearm", True)
-
-            model_figure = make_3d_arm_figure(current_angle, 0.30, 0.26)
-            # The first two traces represent the upper-arm and forearm segments.
-            if len(model_figure.data) >= 2:
-                model_figure.data[0].visible = show_upper_arm
-                model_figure.data[1].visible = show_forearm
-            st.plotly_chart(
-                style_plot(model_figure, 500, True),
-                use_container_width=True,
-                config={"displayModeBar": False},
-            )
-            st.caption(
-                f"Time: {data['time'][playback_index]:.2f} s  |  "
-                f"Elbow angle: {current_angle:.1f}°"
-            )
-
-    with playback_col:
-        with st.container(border=True):
-            st.subheader("Display Options")
-            st.markdown(
-                "<div class='small-note'>Model representation</div>",
-                unsafe_allow_html=True,
-            )
-            show_upper_arm = st.checkbox(
-                "Upper arm segment", value=True, key="show_upper_arm"
-            )
-            show_forearm = st.checkbox(
-                "Forearm segment", value=True, key="show_forearm"
-            )
-            st.markdown("---")
-            st.subheader("Muscle Activation")
-            active_value = (
-                saved_inputs.get("a_b", biceps_activation)
-                if saved_inputs.get("target_muscle", target_muscle) == "Biceps Brachii"
-                else saved_inputs.get("a_t", triceps_activation)
-            )
-            st.metric("Activation level", f"{active_value:.2f}")
-            st.progress(float(np.clip(active_value, 0, 1)))
-            st.markdown("---")
-            st.subheader("Playback Information")
-            st.metric("Time", f"{data['time'][playback_index]:.2f} s")
-            st.metric("Joint Angle", f"{current_angle:.1f}°")
-            st.metric("Angular Velocity", f"{data['angular_velocity'][playback_index]:.1f} °/s")
-            st.caption(
-                f"Subject: {saved_inputs.get('subject', subject)}"
-            )
-
-    # Secondary time-response panel
-    with st.container(border=True):
-        st.subheader("Simulation Response")
-        response_fig = go.Figure()
-        response_fig.add_trace(
-            go.Scatter(
-                x=data["time"],
-                y=data["angle"],
-                name="Joint angle",
-                line=dict(color="#35e4d0", width=3),
-            )
-        )
-        response_fig.add_trace(
-            go.Scatter(
-                x=data["time"],
-                y=data["angular_velocity"],
-                name="Angular velocity",
-                yaxis="y2",
-                line=dict(color="#ffad70", width=2),
-            )
-        )
-        response_fig.add_vline(
-            x=float(data["time"][playback_index]),
-            line_dash="dash",
-            line_color="#f7d774",
-        )
-        response_fig.update_layout(
-            xaxis_title="Time (s)",
-            yaxis=dict(title="Joint angle (°)"),
-            yaxis2=dict(
-                title="Angular velocity (°/s)",
-                overlaying="y",
-                side="right",
-            ),
-        )
-        st.plotly_chart(
-            style_plot(response_fig, 330),
-            use_container_width=True,
-            config={"displayModeBar": False},
-        )
-    st.caption(
-        "Model dinamika satu derajat kebebasan pada sendi siku. "
-        "Hasil bersifat edukasional dan bukan prediksi klinis."
-    )
-
-
-# ============================================================
-# VALIDATION AGAINST MATLAB REFERENCE DATA
-# ============================================================
-elif page == "Validation":
-    section_title("Model Validation", "Compare the simulated wrist angle with the supplied MATLAB Step and Ramp response datasets.")
-    vcol, rcol = st.columns([0.8, 1.5], gap="large")
+            st.metric("FCR Maximum Force", f"{FCR['fmax']:.2f} N")
+            st.metric("FCR Muscle Length", f"{result['length']*1000:.2f} mm")
+            st.metric("Moment Arm", f"{result['moment_arm']*1000:.2f} mm")
     with vcol:
         with st.container(border=True):
+            st.subheader("Calculated Muscle Response")
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Active FCR Force", f"{result['force']:.2f} N")
+            m2.metric("Length Factor", f"{result['length_factor']:.3f}")
+            m3.metric("Velocity Factor", f"{result['velocity_factor']:.3f}")
+            torque = result["force"] * result["moment_arm"]
+            st.metric("Active Wrist Torque", f"{torque:.4f} N·m")
+            st.latex(r"F_{FCR}=A\\,F_{max}\\,LF\\,VF")
+            st.latex(r"\\tau_{FCR}=F_{FCR}\\,r_{FCR}(\\theta)")
+            st.caption("Force–length, force–velocity, muscle-length dan moment-arm calculations follow the FCR-specific expressions transcribed from Musculoskeletal.m.")
+    with st.container(border=True):
+        st.subheader("FCR Mechanical Characteristics")
+        x1, x2 = st.columns(2, gap="large")
+        with x1:
+            angles = np.deg2rad(np.linspace(-20, 80, 250))
+            lengths = np.array([fcr_muscle_length(q)*1000 for q in angles])
+            fig_len = go.Figure(go.Scatter(x=np.rad2deg(angles), y=lengths, line=dict(color="#35e4d0", width=3), name="Muscle length"))
+            fig_len.add_vline(x=theta_deg, line_dash="dash", line_color="#ffad70")
+            fig_len.update_layout(xaxis_title="Wrist angle (°)", yaxis_title="FCR muscle length (mm)")
+            st.plotly_chart(style_plot(fig_len, 330), use_container_width=True, config={"displayModeBar": False})
+        with x2:
+            arms = np.array([fcr_moment_arm(q)*1000 for q in angles])
+            fig_arm = go.Figure(go.Scatter(x=np.rad2deg(angles), y=arms, line=dict(color="#a78bfa", width=3), name="Moment arm"))
+            fig_arm.add_vline(x=theta_deg, line_dash="dash", line_color="#ffad70")
+            fig_arm.update_layout(xaxis_title="Wrist angle (°)", yaxis_title="FCR moment arm (mm)")
+            st.plotly_chart(style_plot(fig_arm, 330), use_container_width=True, config={"displayModeBar": False})
+
+
+elif page == "FES Simulation":
+    section_title(
+        "FES Wrist Simulation",
+        "Simulasi respons wrist palmar-flexion akibat stimulasi listrik pada otot Flexor Carpi Radialis (FCR)."
+    )
+    left, right = st.columns([0.85, 1.55], gap="large")
+    with left:
+        with st.container(border=True):
+            st.subheader("Stimulation Setup")
+            subject_id = st.selectbox("Subject", list(range(1, 17)), format_func=lambda x: SUBJECT_LABELS[x], key="sim_fes_subject")
+            profile = st.selectbox("Stimulation profile", ["Step Response", "Ramp Response", "Custom"], key="sim_fes_profile")
+            duration = st.slider("Duration (s)", 10.0, 30.0, 30.0, 1.0, key="sim_fes_duration")
+            amplitude = st.slider("Stimulation amplitude", 0.0, 1.0, 1.0, 0.01, key="sim_fes_amplitude")
+            frequency = st.select_slider("Stimulation frequency (Hz)", options=[10, 15, 20, 25, 30, 35, 40], value=20, key="sim_fes_frequency")
+            pulse_width = st.select_slider("Pulse width (ms)", options=[0.1, 0.2, 0.3, 0.4, 0.5], value=0.2, key="sim_fes_pulse")
+            if profile == "Step Response":
+                start_time = st.slider("Step start (s)", 0.0, duration-1.0, min(5.0, duration-1.0), 0.5, key="sim_step_start")
+                end_time = st.slider("Step end (s)", start_time+0.5, duration, max(start_time+0.5, min(25.0, duration)), 0.5, key="sim_step_end")
+            elif profile == "Ramp Response":
+                start_time = st.slider("Ramp start (s)", 0.0, duration-1.0, min(10.0, duration-1.0), 0.5, key="sim_ramp_start")
+                end_time = duration
+            else:
+                start_time = st.slider("Custom start (s)", 0.0, duration-0.5, 0.0, 0.5, key="sim_custom_start")
+                end_time = st.slider("Custom end (s)", start_time+0.5, duration, duration, 0.5, key="sim_custom_end")
+            run_fes = st.button("▶  Run FES Simulation", type="primary", use_container_width=True, key="run_fes_simulation")
+    if run_fes or "fes_simulation_data" not in st.session_state:
+        st.session_state["fes_simulation_data"] = run_fes_simulation(
+            subject_id, profile, duration, amplitude, float(frequency), float(pulse_width),
+            0.001, start_time, end_time
+        )
+        st.session_state["fes_simulation_inputs"] = {
+            "subject_id": subject_id, "profile": profile, "duration": duration,
+            "amplitude": amplitude, "frequency": frequency, "pulse_width": pulse_width
+        }
+    data = st.session_state["fes_simulation_data"]
+    inputs = st.session_state.get("fes_simulation_inputs", {})
+    with right:
+        with st.container(border=True):
+            st.subheader("Wrist Response")
+            playback = st.slider("Playback position", 0, len(data["time"])-1, len(data["time"])-1, key="fes_playback")
+            idx = int(playback)
+            a,b,c,d = st.columns(4)
+            a.metric("Wrist angle", f"{data['angle'][idx]:.2f}°")
+            b.metric("FCR activation", f"{data['activation'][idx]:.3f}")
+            c.metric("FCR force", f"{data['force'][idx]:.2f} N")
+            d.metric("Active torque", f"{data['active_torque'][idx]:.4f} N·m")
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=data["time"], y=data["angle"], name="Wrist angle", line=dict(color="#35e4d0", width=3)))
+            fig.add_vline(x=float(data["time"][idx]), line_dash="dash", line_color="#ffad70")
+            fig.update_layout(xaxis_title="Time (s)", yaxis_title="Wrist palmar-flexion angle (°)")
+            st.plotly_chart(style_plot(fig, 360), use_container_width=True, config={"displayModeBar": False})
+    with st.container(border=True):
+        st.subheader("FES Input and Muscle Dynamics")
+        tabs = st.tabs(["Stimulation Input", "Recruitment & Activation", "Muscle Force & Torque"])
+        with tabs[0]:
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=data["time"], y=data["stim"], name="Commanded stimulation", line=dict(color="#42a5f5", width=2.5, shape="hv")))
+            fig.add_trace(go.Scatter(x=data["time"], y=data["stim_sampled"], name="20 Hz sampled input", line=dict(color="#ffad70", width=1.5, shape="hv")))
+            fig.update_layout(xaxis_title="Time (s)", yaxis_title="Normalized stimulation", yaxis=dict(range=[-0.05, 1.1]))
+            st.plotly_chart(style_plot(fig, 320), use_container_width=True, config={"displayModeBar": False})
+        with tabs[1]:
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=data["time"], y=data["recruitment"], name="Recruitment", line=dict(color="#a78bfa", width=2)))
+            fig.add_trace(go.Scatter(x=data["time"], y=data["activation"], name="Activation", line=dict(color="#35e4d0", width=2.5)))
+            fig.add_trace(go.Scatter(x=data["time"], y=data["delayed_recruitment"], name="Delayed recruitment", line=dict(color="#ffad70", width=1.5, dash="dot")))
+            fig.update_layout(xaxis_title="Time (s)", yaxis_title="Normalized response", yaxis=dict(range=[-0.05, 1.1]))
+            st.plotly_chart(style_plot(fig, 320), use_container_width=True, config={"displayModeBar": False})
+        with tabs[2]:
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=data["time"], y=data["force"], name="FCR force (N)", line=dict(color="#35e4d0", width=2.5)))
+            fig.add_trace(go.Scatter(x=data["time"], y=data["active_torque"], name="Active torque (N·m)", yaxis="y2", line=dict(color="#ffad70", width=2)))
+            fig.update_layout(xaxis_title="Time (s)", yaxis=dict(title="Force (N)"), yaxis2=dict(title="Torque (N·m)", overlaying="y", side="right"))
+            st.plotly_chart(style_plot(fig, 320), use_container_width=True, config={"displayModeBar": False})
+    st.caption(f"Subject: {SUBJECT_LABELS.get(inputs.get('subject_id', subject_id))} · Profile: {inputs.get('profile', profile)} · dt = 0.001 s. This page uses the current reduced 1-DOF wrist implementation; it is not a full reproduction of the coupled 7-DOF MATLAB MotionEquation.m.")
+
+
+elif page == "Results & Validation":
+    section_title(
+        "Results & Model Validation",
+        "Analisis respons Step/Ramp dan perbandingan output simulasi Python dengan data referensi MATLAB dari dosen."
+    )
+    if "fes_simulation_data" not in st.session_state:
+        st.info("Jalankan FES Simulation terlebih dahulu untuk menghasilkan respons wrist FCR.")
+    else:
+        data = st.session_state["fes_simulation_data"]
+        inputs = st.session_state.get("fes_simulation_inputs", {})
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("Peak wrist angle", f"{float(np.max(data['angle'])):.2f}°")
+        k2.metric("Final wrist angle", f"{float(data['angle'][-1]):.2f}°")
+        k3.metric("Peak FCR force", f"{float(np.max(data['force'])):.2f} N")
+        k4.metric("Peak active torque", f"{float(np.max(data['active_torque'])):.4f} N·m")
+        overview, compare = st.tabs(["Simulation Overview", "MATLAB Reference Validation"])
+        with overview:
+            st.subheader("Input–Output Response")
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=data["time"], y=data["stim"], name="FES input u(k)", line=dict(color="#42a5f5", width=2, shape="hv")))
+            fig.add_trace(go.Scatter(x=data["time"], y=data["angle"], name="Wrist angle Deg6", yaxis="y2", line=dict(color="#35e4d0", width=3)))
+            fig.update_layout(xaxis_title="Time (s)", yaxis=dict(title="Normalized stimulation", range=[-0.05,1.1]), yaxis2=dict(title="Wrist palmar-flexion angle (°)", overlaying="y", side="right"))
+            st.plotly_chart(style_plot(fig, 390), use_container_width=True, config={"displayModeBar": False})
+            c1,c2=st.columns(2)
+            with c1:
+                st.subheader("Activation Dynamics")
+                af=go.Figure(go.Scatter(x=data["time"],y=data["activation"],name="FCR activation",line=dict(color="#a78bfa",width=2.5)))
+                af.update_layout(xaxis_title="Time (s)",yaxis_title="Activation",yaxis=dict(range=[0,1.05]))
+                st.plotly_chart(style_plot(af,280),use_container_width=True,config={"displayModeBar":False})
+            with c2:
+                st.subheader("Force and Torque")
+                ff=go.Figure()
+                ff.add_trace(go.Scatter(x=data["time"],y=data["force"],name="FCR force (N)",line=dict(color="#35e4d0",width=2.5)))
+                ff.add_trace(go.Scatter(x=data["time"],y=data["active_torque"],name="Active torque (N·m)",yaxis="y2",line=dict(color="#ffad70",width=2)))
+                ff.update_layout(xaxis_title="Time (s)",yaxis=dict(title="Force (N)"),yaxis2=dict(title="Torque (N·m)",overlaying="y",side="right"))
+                st.plotly_chart(style_plot(ff,280),use_container_width=True,config={"displayModeBar":False})
+        with compare:
             st.subheader("Reference Dataset")
-            reference_choice = st.selectbox("Reference profile", ["Step Response Subject 1, FCR", "Ramp Response Subject 1, FCR"], key="fes_reference_choice")
-            default_path = Path(__file__).parent / "data" / (reference_choice + ".csv")
-            uploaded = st.file_uploader("Or upload another MATLAB CSV", type=["csv"], key="fes_reference_upload")
-            ref_path = uploaded if uploaded is not None else default_path
-            st.caption("Expected columns: Time, Stim, and Deg6 (wrist palmar-flexion angle in degrees).")
-            st.write("Reference: **" + reference_choice + "**")
-            compare_btn = st.button("Compare Simulation with Reference", type="primary", use_container_width=True, key="fes_compare_reference")
-    with rcol:
-        if "fes_simulation_data" not in st.session_state:
-            st.info("Run an FES simulation first, then return here to compare it with the reference dataset.")
-        else:
-            if compare_btn or "fes_validation_result" not in st.session_state:
+            reference_choice = st.selectbox("MATLAB reference", ["Step Response Subject 1, FCR", "Ramp Response Subject 1, FCR"], key="fes_reference_choice")
+            reference_dir = Path(__file__).parent / "data"
+            reference_path = reference_dir / f"{reference_choice}.csv"
+            st.caption(
+                "CSV referensi dibaca otomatis dari folder data/. "
+                "Kolom Time, Stim, dan Deg6 digunakan untuk membandingkan "
+                "hasil simulasi Python dengan output MATLAB dosen."
+            )
+
+            if reference_path.exists():
+                st.success(f"Reference file ready: {reference_path.name}")
+            else:
+                st.error(
+                    f"File referensi tidak ditemukan: {reference_path}. "
+                    "Pastikan kedua CSV tersedia di folder data/ pada repository."
+                )
+
+            if st.button(
+                "Compare with MATLAB reference",
+                type="primary",
+                key="fes_compare_reference",
+                disabled=not reference_path.exists(),
+            ):
                 try:
-                    ref = load_reference_csv(ref_path, reference_choice)
-                    st.session_state["fes_reference_data"] = ref
-                    st.session_state["fes_validation_result"] = compare_with_reference(st.session_state["fes_simulation_data"], ref)
+                    ref = load_reference_csv(reference_path, reference_choice)
+                    result = compare_with_reference(data, ref)
+                    st.session_state["fes_validation_result"] = result
+                    st.session_state["fes_validation_profile"] = reference_choice
                 except Exception as exc:
                     st.error(f"Unable to read reference CSV: {exc}")
             if "fes_validation_result" in st.session_state:
-                result=st.session_state["fes_validation_result"]
+                result = st.session_state["fes_validation_result"]
                 a,b,c=st.columns(3)
                 a.metric("MAE",f"{result['mae']:.3f}°")
                 b.metric("RMSE",f"{result['rmse']:.3f}°")
-                c.metric("Max Error",f"{result['max_abs_error']:.3f}°")
+                c.metric("Maximum absolute error",f"{result['max_abs_error']:.3f}°")
                 vf=go.Figure()
-                vf.add_trace(go.Scatter(x=result['time'],y=result['reference_angle'],name="MATLAB reference",line=dict(color="#ffad70",width=2.5)))
-                vf.add_trace(go.Scatter(x=result['time'],y=result['simulated_angle'],name="Python simulation",line=dict(color="#35e4d0",width=2.5)))
+                vf.add_trace(go.Scatter(x=result["time"],y=result["reference_angle"],name="MATLAB reference",line=dict(color="#ffad70",width=2.5)))
+                vf.add_trace(go.Scatter(x=result["time"],y=result["simulated_angle"],name="Python simulation",line=dict(color="#35e4d0",width=2.5)))
                 vf.update_layout(xaxis_title="Time (s)",yaxis_title="Wrist palmar-flexion angle (°)")
                 st.plotly_chart(style_plot(vf,390),use_container_width=True,config={"displayModeBar":False})
-                errfig=go.Figure(go.Scatter(x=result['time'],y=result['error'],name="Simulation - reference",line=dict(color="#a78bfa",width=2)))
-                errfig.add_hline(y=0,line_dash="dash",line_color="#9eb7cb")
-                errfig.update_layout(xaxis_title="Time (s)",yaxis_title="Angle error (°)")
-                st.plotly_chart(style_plot(errfig,240,False),use_container_width=True,config={"displayModeBar":False})
-                st.caption("Metrics are computed after interpolating the Python output onto the reference timestamps. A small error is not guaranteed: the current Python model is reduced-order, while the MATLAB source uses coupled 7-DOF dynamics.")
+                ef=go.Figure(go.Scatter(x=result["time"],y=result["error"],name="Python - MATLAB",line=dict(color="#a78bfa",width=2)))
+                ef.add_hline(y=0,line_dash="dash",line_color="#9eb7cb")
+                ef.update_layout(xaxis_title="Time (s)",yaxis_title="Angle error (°)")
+                st.plotly_chart(style_plot(ef,250,False),use_container_width=True,config={"displayModeBar":False})
+                st.warning("Interpretasi: MAE/RMSE mengukur perbedaan output. Karena Python menggunakan reduksi 1-DOF sedangkan MotionEquation.m dosen adalah sistem terkopel 7-DOF, hasil ini merupakan validasi perbandingan output, bukan bukti reproduksi matematis penuh.")
 
-# ============================================================
-# 5. RESULTS & EVALUATION
-# ============================================================
-elif page == "Results":
-    section_title(
-        "Simulation Results",
-        "Ringkasan hasil, respons input-output, dan evaluasi performa simulasi.",
-    )
-
-    if "simulation_data" not in st.session_state:
-        st.info(
-            "Belum ada hasil simulasi. Buka halaman **Simulation** dan tekan "
-            "**Run Simulation** terlebih dahulu."
-        )
-    else:
-        data = st.session_state["simulation_data"]
-        inputs = st.session_state.get("simulation_inputs", {})
-        metrics = evaluate_simulation(data)
-
-        st.markdown(
-            f"<div class='small-note'>"
-            f"{inputs.get('subject', 'Subject 1')}  |  "
-            f"{inputs.get('target_muscle', 'Biceps Brachii')}  |  "
-            f"{inputs.get('stimulation_type', 'Step Response')}  |  "
-            f"Duration: {inputs.get('duration', data['time'][-1]):.1f} s"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-        st.write("")
-
-        k1, k2, k3 = st.columns(3, gap="medium")
-        k1.metric("MAX JOINT ANGLE", f"{metrics['peak_angle']:.1f}°")
-        k2.metric(
-            "MAX MUSCLE ACTIVATION",
-            f"{max(inputs.get('a_b', 0), inputs.get('a_t', 0)):.2f}",
-        )
-        k3.metric("SIMULATION DURATION", f"{data['time'][-1]:.2f} s")
-
-        summary_tab, comparison_tab, evaluation_tab = st.tabs(
-            ["Results Overview", "Scenario Comparison", "Model Evaluation"]
-        )
-
-        with summary_tab:
-            left, right = st.columns([1.0, 1.5], gap="large")
-            with left:
-                with st.container(border=True):
-                    st.subheader("Simulation Summary")
-                    st.metric("Final Joint Angle", f"{metrics['final_angle']:.2f}°")
-                    st.metric("Target Joint Angle", f"{metrics['target_angle']:.2f}°")
-                    st.metric("Maximum Biceps Force", f"{np.max(data['biceps_force']):.1f} N")
-                    st.metric("Maximum Triceps Force", f"{np.max(data['triceps_force']):.1f} N")
-                    st.metric("Maximum Net Torque", f"{np.max(np.abs(data['net_torque'])):.2f} N·m")
-
-            with right:
-                with st.container(border=True):
-                    st.subheader("Input–Output Response")
-                    duration = float(data["time"][-1])
-                    input_signal = np.where(
-                        (data["time"] >= 0.5) & (data["time"] <= max(0.5, duration - 0.5)),
-                        1.0,
-                        0.0,
-                    )
-                    fig = go.Figure()
-                    fig.add_trace(
-                        go.Scatter(
-                            x=data["time"],
-                            y=input_signal,
-                            name="Input u(k)",
-                            line=dict(color="#38bdf8", width=2.5, shape="hv"),
-                        )
-                    )
-                    fig.add_trace(
-                        go.Scatter(
-                            x=data["time"],
-                            y=data["angle"],
-                            name="Output θ(k)",
-                            yaxis="y2",
-                            line=dict(color="#ffb347", width=3),
-                        )
-                    )
-                    fig.update_layout(
-                        xaxis_title="Time (s)",
-                        yaxis=dict(title="Normalized input", range=[-0.05, 1.15]),
-                        yaxis2=dict(
-                            title="Joint angle (°)",
-                            overlaying="y",
-                            side="right",
-                        ),
-                    )
-                    st.plotly_chart(
-                        style_plot(fig, 360),
-                        use_container_width=True,
-                        config={"displayModeBar": False},
-                    )
-
-                with st.container(border=True):
-                    st.subheader("Muscle Activation")
-                    base_activation = float(inputs.get("a_b", 0.7))
-                    activation_time, activation_values = activation_curve(
-                        base_activation,
-                        duration=float(data["time"][-1]),
-                        n=len(data["time"]),
-                    )
-                    fig = go.Figure(
-                        go.Scatter(
-                            x=activation_time,
-                            y=activation_values,
-                            name="Biceps activation",
-                            line=dict(color="#24d77a", width=3),
-                            fill="tozeroy",
-                            fillcolor="rgba(36,215,122,.08)",
-                        )
-                    )
-                    fig.update_layout(
-                        xaxis_title="Time (s)",
-                        yaxis_title="Activation (a)",
-                        yaxis=dict(range=[0, 1]),
-                    )
-                    st.plotly_chart(
-                        style_plot(fig, 300, False),
-                        use_container_width=True,
-                        config={"displayModeBar": False},
-                    )
-
-        with comparison_tab:
-            st.subheader("Activation Scenario Comparison")
-            scenario_inputs = inputs or {
-                "a_t": 0.1,
-                "target": 110,
-                "mass": 0.5,
-                "duration": 5.0,
-            }
-            scenarios = compare_scenarios(
-                scenario_inputs.get("a_t", 0.1),
-                scenario_inputs.get("target", 110),
-                scenario_inputs.get("mass", 0.5),
-                scenario_inputs.get("duration", 5.0),
-            )
-            fig = go.Figure()
-            for label, scenario in scenarios.items():
-                fig.add_trace(
-                    go.Scatter(
-                        x=scenario["time"],
-                        y=scenario["angle"],
-                        name=label,
-                        line=dict(width=3),
-                    )
-                )
-            fig.update_layout(
-                xaxis_title="Time (s)",
-                yaxis_title="Elbow angle (°)",
-            )
-            st.plotly_chart(
-                style_plot(fig, 440),
-                use_container_width=True,
-                config={"displayModeBar": False},
-            )
-            st.caption(
-                "Perbandingan menggunakan tiga tingkat aktivasi agonis, "
-                "sementara parameter lain dipertahankan."
-            )
-
-        with evaluation_tab:
-            st.subheader("Model Evaluation")
-            e1, e2, e3, e4 = st.columns(4, gap="medium")
-            e1.metric(
-                "Rise Time",
-                f"{metrics['rise_time']:.2f} s"
-                if np.isfinite(metrics["rise_time"])
-                else "N/A",
-            )
-            e2.metric("Overshoot", f"{metrics['overshoot']:.2f}%")
-            e3.metric(
-                "Steady-State Error",
-                f"{metrics['steady_state_error']:.2f}°",
-            )
-            e4.metric("Peak Angle", f"{metrics['peak_angle']:.2f}°")
-            with st.container(border=True):
-                st.markdown("**Evaluation Notes**")
-                if np.isfinite(metrics["rise_time"]):
-                    st.write(
-                        f"- Respons mencapai 90% sudut target pada "
-                        f"{metrics['rise_time']:.2f} detik."
-                    )
-                else:
-                    st.write("- Respons belum mencapai 90% sudut target.")
-                st.write(f"- Overshoot tercatat sebesar {metrics['overshoot']:.2f}%.")
-                st.write(
-                    f"- Selisih sudut akhir terhadap target adalah "
-                    f"{metrics['steady_state_error']:.2f}°."
-                )
-                st.warning(
-                    "Evaluasi ini mengikuti model matematis sederhana yang digunakan. "
-                    "Validasi eksperimental dibutuhkan sebelum interpretasi fisiologis "
-                    "atau klinis."
-                )
